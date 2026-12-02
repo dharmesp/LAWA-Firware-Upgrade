@@ -73,14 +73,100 @@ input.secret{-webkit-text-security:disc;text-security:disc}
 [data-theme=dark] .toast{background:#0b0f16;border:1px solid var(--bd)}
 @keyframes fld{from{background:#5b4a0f}to{background:transparent}}[data-theme=dark] .flash{animation:fld 1.6s ease-out}
 .theme-btn{padding:4px 9px;min-width:34px}
+
+#s{display:grid;grid-template-columns:repeat(auto-fit,minmax(480px,1fr));gap:12px;align-items:start}
+#s.hid{display:none}
+#s .card{margin:0}#s .card.wide{grid-column:1/-1}#s .glance,#s .savebar,#s #testcard{grid-column:1/-1}
+.card h3{display:flex;align-items:center;gap:8px}.tag{font-size:10.5px;font-weight:600;color:var(--mut);background:var(--soft);border:1px solid var(--bd2);padding:0 8px;border-radius:999px}
+.hint{margin:-2px 0 10px}
+.f2{display:grid;grid-template-columns:110px 1fr 110px 1fr;gap:8px 10px;align-items:center}
+.f4{display:grid;grid-template-columns:130px 1fr 130px 1fr;gap:8px 10px;align-items:center}
+.f2 label,.f4 label{color:var(--mut);font-size:12px;font-weight:600}.f2 input,.f4 input,.f2 select,.f4 select,.f2 textarea{width:100%}
+.f2 textarea{grid-column:2/-1}
+.row{display:flex;gap:8px;align-items:center}.row input,.row select{flex:1}
+label.chk{display:flex;gap:6px;align-items:center;color:var(--tx)!important;font-weight:500!important}label.chk input{width:auto}
+.models{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px}
+.models details{border:1px solid var(--bd2);border-radius:8px;background:var(--soft);padding:6px 10px}
+.models summary{cursor:pointer;font-weight:600;font-size:12.5px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 10px;margin-top:8px}
+.mgrid>div{display:flex;gap:6px;align-items:center}.mgrid>div span{width:42px;color:var(--mut);font-size:12px;font-weight:600}.mgrid input{flex:1;width:auto!important}
+.glance{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;border-left:4px solid var(--bd)}
+.tile.ok{border-left-color:#22c55e}.tile.warn{border-left-color:#f59e0b}.tile.bad{border-left-color:#ef4444}.tile.info{border-left-color:var(--pri)}
+.tile .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.5px;color:var(--mut);font-weight:700}.tile .v{font-size:14px;font-weight:700;margin:2px 0}.tile .s{font-size:11.5px;color:var(--mut);overflow-wrap:anywhere}
+.savebar{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 12px;box-shadow:0 -6px 18px rgba(15,23,42,.06)}
+.tr{display:flex;gap:8px;padding:4px 0;font-size:12.5px;border-bottom:1px solid var(--bd2)}.tr:last-child{border:none}.tr b{width:150px;color:var(--mut);font-weight:600}.tr.ok span::before{content:"\2714  ";color:var(--ok)}.tr.bad span::before{content:"\2716  ";color:var(--bad)}
+@media(max-width:900px){#s{grid-template-columns:1fr}.f2,.f4{grid-template-columns:110px 1fr}}
+
+.wm{text-align:center;color:var(--mut);font-size:11.5px;padding:6px 0 14px;letter-spacing:.3px}.wm b{color:var(--tx);font-weight:600}
+#who{display:flex;align-items:center;gap:7px}#who .av,.urow .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center}
+#who .nm{font-weight:600;font-size:12px}#who .rl{font-size:10px;padding:0 7px;border-radius:999px;background:var(--soft);border:1px solid var(--bd2);color:var(--mut);text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+.urow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd2)}.urow:last-child{border:none}.urow .grow{flex:1}.urow select{width:auto}
+.uadd{display:grid;grid-template-columns:1fr 1fr 110px auto;gap:8px;margin-top:10px}.uadd input,.uadd select{width:100%}
+body.locked>header,body.locked>main,body.locked>.wm{display:none}
+#login{position:fixed;inset:0;z-index:200;display:flex;overflow:auto;color:#e8eefc;background:#060b18;font-family:inherit}#login.hid{display:none}
+#login .bg{position:absolute;inset:0;background:radial-gradient(1200px 700px at 12% 8%,#16327a 0%,transparent 60%),radial-gradient(900px 600px at 92% 92%,#0b6e8c 0%,transparent 60%),linear-gradient(135deg,#050a16,#0a1430);}
+#login .bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 75%);-webkit-mask-image:radial-gradient(circle at 50% 40%,#000 0,transparent 75%)}
+#login .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;animation:fl 14s ease-in-out infinite alternate}
+#login .b1{width:380px;height:380px;background:#2563eb;left:-90px;top:-60px}#login .b2{width:340px;height:340px;background:#06b6d4;right:-80px;bottom:-60px;animation-delay:-5s}#login .b3{width:240px;height:240px;background:#7c3aed;left:46%;top:58%;animation-delay:-9s;opacity:.35}
+@keyframes fl{from{transform:translate(0,0) scale(1)}to{transform:translate(40px,-30px) scale(1.15)}}
+#login .wrap{position:relative;margin:auto;width:min(1080px,94vw);display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:30px 0}
+#login .hero h1{font-size:40px;line-height:1.1;margin:14px 0 10px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,#fff,#9cc2ff 60%,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+#login .hero p{color:#a9b8d8;font-size:15px;max-width:480px;margin:0 0 22px}
+#login .logo{width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,#2563eb,#06b6d4);display:grid;place-items:center;box-shadow:0 10px 30px rgba(37,99,235,.5)}
+#login .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}#login .chips span{font-size:12px;padding:5px 12px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:#cfe0ff;backdrop-filter:blur(6px)}
+#login .demo{max-width:470px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:14px 16px;backdrop-filter:blur(8px)}
+#login .dr{display:grid;grid-template-columns:92px 1fr 64px;gap:10px;align-items:center;font-size:12px;padding:5px 0;color:#c4d3f0}
+#login .dr i{display:block;height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}#login .dr i::after{content:"";display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#3b82f6,#22d3ee);animation:pg 6s ease-in-out infinite}
+#login .dr:nth-child(2) i::after{animation-delay:-2s}#login .dr:nth-child(3) i::after{animation-delay:-4s}#login .dr:nth-child(4) i::after{animation-delay:-1s}
+@keyframes pg{0%{width:6%}60%{width:96%}100%{width:96%}}
+#login .dr em{font-style:normal;font-size:10.5px;color:#7dd3fc;text-align:right}
+#login .lcard{background:rgba(14,22,44,.72);border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:30px 30px 24px;backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);animation:rise .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
+#login .lcard.shake{animation:shk .4s}@keyframes shk{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#login h2{margin:0 0 4px;font-size:22px;color:#fff}#login .sub{color:#93a4c7;font-size:12.5px;margin-bottom:18px}
+#login label{display:block;font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#8ea1c9;margin:12px 0 5px}
+#login .fld{position:relative}#login input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(5,10,24,.65);color:#fff;font-size:14px;outline:none;transition:.15s}
+#login input:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(59,130,246,.3)}#login input::placeholder{color:#5c6e94}
+#login .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;color:#8ea1c9;cursor:pointer;font-size:12px;padding:6px 8px}
+#login .go{width:100%;margin-top:20px;padding:12px;border:none;border-radius:11px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(90deg,#2563eb,#0891b2);box-shadow:0 10px 26px rgba(37,99,235,.45);transition:.15s}
+#login .go:hover{transform:translateY(-1px);filter:brightness(1.1)}#login .go:disabled{opacity:.6;cursor:wait}
+#login .lerr{min-height:18px;color:#fca5a5;font-size:12.5px;margin-top:10px}
+#login .foot{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11.5px;color:#7184ad;letter-spacing:.4px}#login .foot b{color:#b5c6ea;font-weight:600}
+@media(max-width:860px){#login .wrap{grid-template-columns:1fr;gap:20px}#login .hero h1{font-size:30px}#login .demo{display:none}}
 </style></head><body>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+<div class="wrap">
+ <div class="hero">
+  <div class="logo"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18h4"/><path d="M12 6v6M9.5 9.5 12 7l2.5 2.5"/></svg></div>
+  <h1>LAWA Firmware Upgrade</h1>
+  <p>Move Cisco phones from CUCM firmware to Webex Calling MPP - many phones at once, tracked live from one dashboard.</p>
+  <div class="chips"><span>&#9889; Parallel upgrades</span><span>&#128225; Live status</span><span>&#9729; Webex Calling ready</span><span>&#128274; Role-based access</span></div>
+  <div class="demo">
+   <div class="dr"><b>SEP0A1B2C...</b><i></i><em>Stage 1</em></div>
+   <div class="dr"><b>SEP3D4E5F...</b><i></i><em>Stage 2</em></div>
+   <div class="dr"><b>SEP6A7B8C...</b><i></i><em>Rebooting</em></div>
+   <div class="dr"><b>SEP9D0E1F...</b><i></i><em>Migrating</em></div>
+  </div>
+ </div>
+ <form class="lcard" id="lcard" onsubmit="doLogin();return false">
+  <h2 id="lt">Sign in</h2><div class="sub" id="ls">Use your local account to continue.</div>
+  <input type="hidden" id="lmode">
+  <label for="lu">Username</label><div class="fld"><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your username"></div>
+  <label for="lp">Password</label><div class="fld"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="password"><button type="button" class="eye" onclick="togglePw()" id="eye">Show</button></div>
+  <div id="lsetup" class="hid"><label for="lp2">Confirm password</label><div class="fld"><input id="lp2" type="password" autocomplete="new-password" placeholder="repeat password"></div></div>
+  <button class="go" id="lb" type="submit">Sign in</button>
+  <div class="lerr" id="lerr"></div>
+ </form>
+</div>
+<div class="foot">Designed, developed and maintained by <b>Dharmesh Patel</b></div></div>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="d">
  <div class="card" style="padding:10px 12px">
   <div class="bar">
    <input id="mac" name="phone-mac-entry" placeholder="MAC  AABB.CCDD.EEFF" size="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
-   <select id="model"></select>
+   <select id="model" autocomplete="off"></select>
    <button class="p" id="add">Add phone</button>
    <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
    <span id="addmsg" class="err"></span>
@@ -91,55 +177,86 @@ input.secret{-webkit-text-security:disc;text-security:disc}
  <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
 <section id="s" class="hid">
- <div class="card"><h3 style="margin-top:0">CUCM connection</h3><div class="f">
-  <label>CUCM publisher IP/host</label><input id="s_host">
-  <label>AXL username</label><input id="s_username" name="axl-user-field" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
-  <label>AXL password</label><input id="s_password" name="axl-secret-field" class="secret" placeholder="(unchanged)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
-  <label>AXL version</label><input id="s_axl_version" placeholder="14.0">
-  <label>TFTP server (blank = publisher)</label><input id="s_tftp">
-  <label>Load server for phones (optional)</label><input id="s_load_server" placeholder="blank = leave default">
- </div></div>
- <div class="card"><h3 style="margin-top:0">CUCM SSH login (optional, separate from AXL)</h3>
-  <div class="mut" style="margin-bottom:8px">Uses the CUCM <b>OS Administrator</b> account to run <code>file list tftp *.loads</code> and list every installed firmware file for the dropdowns. Leave the user blank to disable.</div><div class="f">
-  <label>SSH host</label><input id="s_ssh_host" placeholder="blank = same as CUCM publisher">
-  <label>SSH username</label><input id="s_ssh_user" name="ssh-user-field" placeholder="OS administrator user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
-  <label>SSH password</label><input id="s_ssh_password" name="ssh-secret-field" class="secret" placeholder="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
- </div><div class="bar" style="margin-top:8px"><button onclick="testSsh()">Save &amp; test SSH</button><button onclick="refreshSsh()">Refresh firmware list from CUCM</button><span id="sshmsg" class="mut"></span></div><div class="mut" id="sshinfo" style="margin-top:6px"></div></div>
- <div class="card"><h3 style="margin-top:0">Phone defaults (used when adding a phone)</h3>
-  <div class="mut" style="margin-bottom:8px">Required fields CUCM asks for. The phone is added with line 1 (DN + partition below) and the description "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div><div class="f">
-  <label>Device Pool *</label><input id="s_devicePoolName" list="dl_pool">
-  <label>Common Phone Profile *</label><input id="s_commonPhoneConfigName" list="dl_cpp">
-  <label>Phone button template *<br><span class="mut">per model</span></label><div id="btnbox"></div>
-  <label>Line 1 (needed to register)</label><div><label><input type="checkbox" id="s_assign_line" style="width:auto"> assign a line</label></div>
-  <label>Line 1 DN *</label><input id="s_line_dn" placeholder="e.g. 8184426593">
-  <label>Line 1 Route Partition</label><input id="s_line_partition" list="dl_pt" placeholder="e.g. VNY_Phones_PT">
-  <label>Owner</label><div><select id="s_owner_type" onchange="el('s_owner_user').classList.toggle('hid',this.value!='User')"><option>Anonymous</option><option>User</option></select> <input id="s_owner_user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" class="hid" placeholder="Owner User ID" style="width:200px"></div>
-  <label>Location</label><input id="s_locationName" list="dl_loc" placeholder="blank = Hub_None">
-  <label>Calling search space</label><input id="s_callingSearchSpaceName" list="dl_css" placeholder="blank = None">
-  <label>SIP Profile *</label><input id="s_sipProfileName" list="dl_sip" placeholder="Standard SIP Profile">
-  <label>Device Security Profile *<br><span class="mut">per model</span></label><div id="secbox"></div>
- </div></div>
- <div class="card"><h3 style="margin-top:0">Firmware</h3><div class="f">
-  <label>Preferred MPP load per model</label><div id="mppbox"></div>
-  <label>Extra load names<br><span class="mut">one per line, optional "7841=loadname"</span></label><textarea id="s_extra_loads" rows="3"></textarea>
-  <label>Delete from CUCM after MPP</label><label><input type="checkbox" id="s_auto_delete" style="width:auto"> yes</label>
+ <div class="glance" id="glance"></div>
+
+ <div class="card"><h3>CUCM connection</h3>
+  <div class="f2">
+   <label>Publisher IP / host</label><input id="s_host" placeholder="10.x.x.x">
+   <label>AXL version</label><input id="s_axl_version" placeholder="14.0">
+   <label>AXL username</label><input id="s_username" name="axl-user-field" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <label>AXL password</label><input id="s_password" name="axl-secret-field" class="secret" placeholder="(unchanged)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <label>TFTP server</label><input id="s_tftp" placeholder="blank = publisher">
+   <label>Load server</label><input id="s_load_server" placeholder="blank = leave default">
+  </div>
  </div>
- <p class="mut">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</p></div>
- <div class="bar"><button class="p" onclick="saveSettings()">Save</button><button onclick="testSettings()">Save &amp; test connection</button><span id="smsg"></span></div>
- <pre id="testout" class="hid"></pre>
+
+ <div class="card"><h3>CUCM SSH login <span class="tag">optional</span></h3>
+  <div class="mut hint">OS Administrator account, separate from AXL. Read once to list every installed firmware file for the dropdowns - never used automatically.</div>
+  <div class="f2">
+   <label>SSH host</label><input id="s_ssh_host" placeholder="blank = publisher">
+   <label>SSH username</label><input id="s_ssh_user" name="ssh-user-field" placeholder="OS admin user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <label>SSH password</label><input id="s_ssh_password" name="ssh-secret-field" class="secret" placeholder="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <span></span><span></span>
+  </div>
+  <div class="bar" style="margin-top:10px"><button onclick="testSsh()">Save &amp; test SSH</button><button onclick="refreshSsh()">Refresh firmware list</button><span id="sshmsg" class="mut"></span></div>
+  <div class="mut" id="sshinfo" style="margin-top:6px"></div>
+ </div>
+
+ <div class="card wide"><h3>Phone defaults <span class="tag">used when adding a phone</span></h3>
+  <div class="mut hint">Description is set to "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div>
+  <div class="f4">
+   <label>Device Pool *</label><input id="s_devicePoolName" list="dl_pool">
+   <label>Common Phone Profile *</label><input id="s_commonPhoneConfigName" list="dl_cpp">
+   <label>SIP Profile *</label><input id="s_sipProfileName" list="dl_sip" placeholder="Standard SIP Profile">
+   <label>Location</label><input id="s_locationName" list="dl_loc" placeholder="blank = Hub_None">
+   <label>Calling search space</label><input id="s_callingSearchSpaceName" list="dl_css" placeholder="blank = None">
+   <label>Owner</label><div class="row"><select id="s_owner_type" onchange="el('s_owner_user').classList.toggle('hid',this.value!='User')"><option>Anonymous</option><option>User</option></select><input id="s_owner_user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" class="hid" placeholder="Owner User ID"></div>
+   <label>Line 1</label><div class="row"><label class="chk"><input type="checkbox" id="s_assign_line"> assign a line (phones need a DN to register)</label></div>
+   <span></span><span></span>
+   <label>Line 1 DN *</label><input id="s_line_dn" placeholder="e.g. 8184426593">
+   <label>Line 1 Partition</label><input id="s_line_partition" list="dl_pt" placeholder="e.g. VNY_Phones_PT">
+  </div>
+  <div class="models">
+   <details><summary>Phone button template <span class="mut" id="btnsum"></span></summary><div class="mgrid" id="btnbox"></div></details>
+   <details><summary>Device Security Profile <span class="mut" id="secsum"></span></summary><div class="mgrid" id="secbox"></div></details>
+  </div>
+ </div>
+
+ <div class="card"><h3>Firmware</h3>
+  <div class="models" style="margin-top:0">
+   <details><summary>Preferred MPP firmware per model <span class="mut" id="mppsum"></span></summary><div class="mgrid" id="mppbox"></div></details>
+  </div>
+  <div class="f2" style="margin-top:10px">
+   <label>Extra load names</label><textarea id="s_extra_loads" rows="3" placeholder="one per line, optional  7841=loadname"></textarea>
+   <label>After MPP</label><label class="chk"><input type="checkbox" id="s_auto_delete"> delete the phone from CUCM</label>
+  </div>
+  <div class="mut hint" style="margin:8px 0 0">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</div>
+ </div>
+
+ <div class="card"><h3>Users <span class="tag">local accounts</span></h3>
+  <div class="mut hint">Admins can open Settings and manage users. Regular users can only work on the dashboard.</div>
+  <div id="ulist"></div>
+  <div class="uadd"><input id="nu_name" placeholder="New username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"><input id="nu_pw" class="secret" placeholder="Password (min 8)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <select id="nu_role"><option value="user">user</option><option value="admin">admin</option></select><button class="p" onclick="addUser()">Add user</button></div>
+ </div>
+
+ <div class="card" id="testcard" style="display:none"><h3>Connection test</h3><div id="testout"></div></div>
+
+ <div class="savebar"><button class="p" onclick="saveSettings()">Save settings</button><button onclick="testSettings()">Save &amp; test connection</button><span id="smsg" class="mut"></span></div>
 </section>
 </main>
+<div class="wm">Designed, developed and maintained by <b>Dharmesh Patel</b></div>
 <script>
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
-const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
-function tab(t){for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin(false);if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
+function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads'];
 async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
  el('s_ssh_password').placeholder=settings.has_ssh_password?'(saved)':'password';el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
- for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).replaceChildren();for(const m in models){const i=document.createElement('input');i.id=pre+m;i.style.width='85%';i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
- loadOptions(false);el('mppbox').replaceChildren();for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');l.style.marginBottom='4px';l.append(m+' ',i);el('mppbox').append(l)}}
+ for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).replaceChildren();for(const m in models){const i=document.createElement('input');i.id=pre+m;i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
+ loadOptions(false);el('mppbox').replaceChildren();for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');const t=document.createElement('span');t.textContent=m;l.append(t,i);el('mppbox').append(l)}el('mppsum').textContent='('+Object.keys(models).filter(m=>models[m].mpp).length+' models)';el('btnsum').textContent='('+Object.keys(models).length+' models)';el('secsum').textContent=el('btnsum').textContent;renderGlance();loadUsers()}
 async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');m.textContent='loading...';try{const o=await api('/api/cucm/options'+(force?'?force=true':''));
  dl('dl_pool',o.devicePools);dl('dl_pt',o.partitions||[]);dl('dl_cpp',o.commonPhoneProfiles);dl('dl_loc',o.locations);dl('dl_css',o.css);dl('dl_sip',o.sipProfiles);
  for(const k in models){dl('dl_bt_'+k,o.buttonTemplates.filter(x=>x.includes(k)));dl('dl_sec_'+k,o.securityProfiles.filter(x=>x.includes(k)))}
@@ -150,7 +267,34 @@ for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.securit
 async function refreshSsh(){const m=el('sshmsg');m.style.color='';m.textContent='Reading TFTP over SSH...';try{const r=await api('/api/loads/refresh-ssh',{method:'POST'});m.textContent='Done - '+r.count+' loads saved';m.style.color='#15803d';loads={};loadSettings()}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 function sshInfoText(s){const i=s.ssh_loads||{};return i.count?'Saved firmware list: '+i.count+' loads, fetched '+new Date(i.fetched*1000).toLocaleString()+'. SSH is not used again unless you click Refresh.':'No saved firmware list yet.'}
 async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
-async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
+async function testSettings(){await saveSettings();const c=el('testcard'),o=el('testout');c.style.display='';o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});
+ o.innerHTML=Object.entries(r).map(([k,v])=>`<div class="tr ${/fail|error|denied|refus|unreach|invalid|not /i.test(String(v))?'bad':'ok'}"><b>${esc(k.toUpperCase())}</b><span>${esc(String(v))}</span></div>`).join('')}catch(e){o.textContent=e.message}c.scrollIntoView({behavior:'smooth',block:'nearest'})}
+let users=[],me=null,started=false;
+function renderGlance(){const s=settings||{},i=s.ssh_loads||{};
+ const t=(c,k,v,sub)=>`<div class="tile ${c}"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`;
+ el('glance').innerHTML=[
+  t(s.host&&s.username&&s.has_password?'ok':'warn','CUCM',s.host||'Not configured',s.host?('AXL '+(s.username||'?')+' - v'+(s.axl_version||'')+(s.has_password?' - password saved':' - no password')):'Enter the publisher and AXL login'),
+  t(i.count?'ok':'warn','Firmware list',i.count?i.count+' loads':'Not loaded',i.count?'fetched '+new Date(i.fetched*1000).toLocaleString():'Use Save & test SSH below'),
+  t(s.devicePoolName&&s.commonPhoneConfigName?'ok':'bad','Phone defaults',s.devicePoolName||'-',(s.commonPhoneConfigName||'-')+' - DN '+(s.assign_line!==false?(s.line_dn||'-'):'none')),
+  t('info','Users',users.length+' account'+(users.length==1?'':'s'),users.filter(u=>u.role=='admin').length+' admin - you are '+(me?me.username:'?'))].join('')}
+async function loadUsers(){try{users=await api('/api/users')}catch{users=[]}renderUsers();renderGlance()}
+function renderUsers(){el('ulist').innerHTML=users.map((u,i)=>`<div class="urow"><span class="av">${esc(u.username.slice(0,2).toUpperCase())}</span><b>${esc(u.username)}</b>${me&&u.username==me.username?'<span class="tag">you</span>':''}<span class="grow"></span>
+  <select onchange="userRole(${i},this.value)"><option ${u.role=='admin'?'selected':''}>admin</option><option ${u.role=='user'?'selected':''}>user</option></select>
+  <button onclick="userPw(${i})">Set password</button><button onclick="userDel(${i})">Delete</button></div>`).join('')}
+async function addUser(){try{users=await api('/api/users',{method:'POST',body:JSON.stringify({username:el('nu_name').value,password:el('nu_pw').value,role:el('nu_role').value})});el('nu_name').value='';el('nu_pw').value='';renderUsers();renderGlance();toast('User created','ok')}catch(e){toast(e.message,'bad')}}
+async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponent(users[i].username),{method:'PUT',body:JSON.stringify({role:r})});toast('Role updated','ok')}catch(e){toast(e.message,'bad')}renderUsers();renderGlance()}
+function userPw(i){const n=users[i].username;dialog('Set password for '+n,'<input id="np" class="secret" placeholder="New password (min 8)" autocomplete="off" style="width:100%">',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
+function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
+function showLogin(setup){el('login').classList.remove('hid');document.body.classList.add('locked');el('lsetup').classList.toggle('hid',!setup);el('lt').textContent=setup?'Create the administrator':'Sign in';el('ls').textContent=setup?'First start - this account will be the administrator.':'Use your local account to continue.';el('lb').textContent=setup?'Create account & sign in':'Sign in';el('lmode').value=setup?'1':'';el('lerr').textContent='';el('lp').autocomplete=setup?'new-password':'current-password';setTimeout(()=>el('lu').focus(),60)}
+function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'password';el('lp2').type=p.type;el('eye').textContent=h?'Hide':'Show'}
+async function doLogin(){const setup=el('lmode').value=='1',e=el('lerr');e.textContent='';
+ if(setup&&el('lp').value!=el('lp2').value){e.textContent='Passwords do not match';return}
+ el('lb').disabled=true;try{await api(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';el('lp2').value='';await boot()}}
+ catch(x){e.textContent=x.message;const c=el('lcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}finally{el('lb').disabled=false}}
+async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}location.reload()}
+function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="logout()">Sign out</button>';
+ el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
+async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin(r.setup);return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
 function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
 function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}
@@ -205,9 +349,9 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(['adding','waiting_reg','ready','stage2_ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');
   if(p.state=='error')add('Retry',()=>act(()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'Retrying '+p.mac,'Retry failed'),'p');
-  const gone=(p.state=='done'&&p.s2=='done')||(p.detail||'').includes('removed from CUCM');
+  const gone=p.state=='gone'||(p.state=='done'&&p.s2=='done')||(p.detail||'').includes('removed from CUCM');
   if(!busy&&!gone)add('Delete from CUCM',()=>dialog('Delete '+p.name+' from CUCM?','This deletes <b>'+esc(p.name)+'</b> from CUCM and removes it from this list. The phone itself is not touched.',[['Keep',closeDlg],['Delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' deleted from CUCM','Delete failed')},'p']]));
-  if(p.state=='done'||p.state=='error'||p.state=='cancelled')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
+  if(p.state=='done'||p.state=='error'||p.state=='cancelled'||p.state=='gone')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
  stageUI(tr,p)}
 function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',S=sel[p.mac]||{t1:'',t2:''};
  const run1=st=='upgrading'&&p.plan.length&&p.plan[0][0]=='stage1',run2=st=='upgrading'&&p.plan.length&&p.plan[0][0]=='mpp';
@@ -229,7 +373,7 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
  else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
- else if(!['cancelled','error','done'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped</span>';
+ else if(!['cancelled','error','done','gone'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2)}
 function setH(n,h){if(n._h!==h){n._h=h;n.innerHTML=h}}
 function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
@@ -264,7 +408,8 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
  try{await api('/api/update/apply',{method:'POST'})}catch(e){dialog('Update failed','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['Close',closeDlg]]);return}
  dialog('Restarting','<span class="spin"></span>Update installed. Restarting the app...',[]);
  setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
-(async()=>{api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');
+async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut'};
- const s=await api('/api/settings');if(!s.host)tab('s')})();
+ if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)tab('s')}}
+boot();
 </script><div id="toasts"></div></body></html>

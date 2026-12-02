@@ -14,9 +14,10 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+import auth
 import updater
 import sshloads
 from cucm import MODELS, AxlError, Cucm, phone_web, phone_web_text
@@ -34,6 +35,8 @@ READ_GAP = 0.3    # minimum seconds between AXL read calls
 WRITE_GAP = 3.0   # minimum seconds between AXL writes (CUCM default throttle is ~20 writes/min)
 WRITE_FNS = {"add_phone", "set_load", "reset", "remove_phone"}
 _axl_last = [0.0]
+GONE_CHECK = 60   # seconds between "is the phone still in CUCM?" checks (ONE batched query for all phones)
+GONE_SHOW = 8     # seconds a "deleted in CUCM" row stays visible before it is cleared
 
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
@@ -44,6 +47,106 @@ DEFAULT_SETTINGS = dict(
 )
 
 app = FastAPI()
+
+COOKIE = "pu_session"
+ADMIN_ONLY = ("/api/settings", "/api/cucm/options", "/api/loads/refresh-ssh", "/api/update/apply", "/api/users")
+PUBLIC = ("/api/auth/",)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    path = request.url.path
+    if path.startswith("/api/") and not path.startswith(PUBLIC):
+        me = auth.session_user(request.cookies.get(COOKIE))
+        if not me:
+            return JSONResponse({"detail": "Please sign in"}, status_code=401)
+        if path.startswith(ADMIN_ONLY) and me["role"] != "admin":
+            return JSONResponse({"detail": "Administrator access required"}, status_code=403)
+        request.state.me = me
+    return await call_next(request)
+
+
+def _set_cookie(resp, tok):
+    resp.set_cookie(COOKIE, tok, httponly=True, samesite="strict", max_age=auth.SESSION_TTL, path="/")
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    me = auth.session_user(request.cookies.get(COOKIE))
+    return {"user": me, "setup": auth.needs_setup()}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(body: dict):
+    if not auth.needs_setup():
+        raise HTTPException(403, "Setup already completed")
+    try:
+        auth.create(body.get("username"), body.get("password"), "admin")
+        tok = auth.login(body.get("username"), body.get("password"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    r = JSONResponse({"ok": True})
+    _set_cookie(r, tok)
+    return r
+
+
+@app.post("/api/auth/login")
+def auth_login(body: dict):
+    try:
+        tok = auth.login(body.get("username"), body.get("password"))
+    except ValueError as e:
+        raise HTTPException(401, str(e))
+    r = JSONResponse({"ok": True})
+    _set_cookie(r, tok)
+    return r
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    auth.logout(request.cookies.get(COOKIE))
+    r = JSONResponse({"ok": True})
+    r.delete_cookie(COOKIE, path="/")
+    return r
+
+
+@app.get("/api/users")
+def users_list():
+    return auth.listing()
+
+
+@app.post("/api/users")
+def users_add(body: dict):
+    try:
+        auth.create(body.get("username"), body.get("password"), body.get("role", "user"))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return auth.listing()
+
+
+@app.put("/api/users/{name}")
+def users_update(name: str, body: dict, request: Request):
+    try:
+        if body.get("password"):
+            auth.set_password(name, body["password"])
+        if body.get("role"):
+            if name == request.state.me["username"] and body["role"] != "admin":
+                raise ValueError("You cannot remove your own administrator role")
+            auth.set_role(name, body["role"])
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return auth.listing()
+
+
+@app.delete("/api/users/{name}")
+def users_delete(name: str, request: Request):
+    if name == request.state.me["username"]:
+        raise HTTPException(400, "You cannot delete your own account")
+    try:
+        auth.delete(name)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return auth.listing()
+
 axl_lock = threading.Lock()   # CUCM AXL throttles writes (~20/min): serialize and back off
 phones = {}                   # mac -> dict
 settings = dict(DEFAULT_SETTINGS)
@@ -732,10 +835,37 @@ def evaluate(p):
         log(p, p["error"])
 
 
+async def check_gone(c):
+    """Phones deleted from CUCM outside this app: ONE batched SQL query for all tracked phones."""
+    watch = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "stage2_ready", "upgrading", "error")]
+    if not watch:
+        return
+    try:
+        present = await asyncio.to_thread(axl_call, c.existing_devices, [p["name"] for p in watch])
+    except Exception:
+        return                                   # cannot check right now - never remove on doubt
+    for p in watch:
+        if p["name"] in present:
+            p["miss"] = 0
+            continue
+        p["miss"] = p.get("miss", 0) + 1
+        if p["miss"] >= 2:                       # missing on two checks in a row = really gone
+            log(p, "Phone no longer exists in CUCM (deleted outside this app) - removing from list")
+            p.update(state="gone", phase="", plan=[], error="", gone_at=time.time(),
+                     detail="Deleted from CUCM outside this app - removing from list")
+
+
 async def monitor():
-    ris, ris_t = {}, 0.0
+    ris, ris_t, gone_t = {}, 0.0, 0.0
     while True:
         try:
+            now = time.time()
+            for mac in [m for m, p in phones.items() if p["state"] == "gone" and now - p.get("gone_at", now) > GONE_SHOW]:
+                phones.pop(mac, None)
+                save_phones()
+            if settings["host"] and now - gone_t >= GONE_CHECK:
+                gone_t = now
+                await check_gone(Cucm(settings))
             live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "stage2_ready", "upgrading", "error")]
             if live and settings["host"]:
                 busy = any(p["state"] in ("waiting_reg", "upgrading", "error") for p in live)
@@ -771,6 +901,7 @@ async def shutdown():
 
 @app.on_event("startup")
 async def startup():
+    auth.load()
     load_state()
     asyncio.create_task(monitor())
 
