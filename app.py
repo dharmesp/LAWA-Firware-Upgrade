@@ -23,6 +23,7 @@ from cucm import MODELS, AxlError, Cucm, phone_web, phone_web_text
 
 BASE = Path(__file__).parent
 SETTINGS_F = BASE / "settings.json"
+SSH_LOADS_F = BASE / "ssh_loads.json"      # firmware list fetched once over SSH and kept on disk
 PHONES_F = BASE / "phones.json"
 STEP_TIMEOUT = 25 * 60
 TICK = 2          # ping + phone web checks (local, cheap)
@@ -109,12 +110,14 @@ def get_settings():
     s = dict(settings)
     s["has_password"] = bool(s.pop("password"))
     s["has_ssh_password"] = bool(s.pop("ssh_password", ""))
+    s["ssh_loads"] = ssh_info()
     return s
 
 
 @app.put("/api/settings")
 def put_settings(body: dict):
     global settings
+    before = (settings.get("ssh_host"), settings.get("ssh_user"), settings.get("ssh_password"), settings.get("host"))
     pw = body.pop("password", "")
     spw = body.pop("ssh_password", "")
     body.pop("has_password", None)
@@ -127,6 +130,8 @@ def put_settings(body: dict):
     settings = fill_defaults(new)
     SETTINGS_F.write_text(json.dumps(settings, indent=1))
     caches.clear()
+    if before != (settings.get("ssh_host"), settings.get("ssh_user"), settings.get("ssh_password"), settings.get("host")):
+        SSH_LOADS_F.unlink(missing_ok=True)      # different server/login -> old list no longer valid
     return {"ok": True}
 
 
@@ -145,8 +150,8 @@ async def test_settings():
         out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
     if settings.get("ssh_user"):
         try:
-            names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
-            out["ssh"] = f"OK - {len(names)} firmware loads found on TFTP"
+            names, err = await ssh_loads()
+            out["ssh"] = f"OK - {len(names)} firmware loads (saved list)" if not err else f"FAILED: {err}"
         except Exception as e:
             out["ssh"] = f"FAILED: {e}"
     for key, label in (("devicePoolName", "Device pool"), ("commonPhoneConfigName", "Common phone profile")):
@@ -175,6 +180,38 @@ async def cucm_options():
     return out
 
 
+def ssh_info():
+    if SSH_LOADS_F.exists():
+        try:
+            d = json.loads(SSH_LOADS_F.read_text())
+            return dict(count=len(d["names"]), fetched=d["fetched"])
+        except Exception:
+            pass
+    return dict(count=0, fetched=0)
+
+
+async def ssh_loads(force=False):
+    """Firmware names from the CUCM TFTP server. Fetched over SSH ONCE and saved; reused until force=True."""
+    if not settings.get("ssh_user") or not ssh_host():
+        return [], ""
+    if not force and SSH_LOADS_F.exists():
+        try:
+            return json.loads(SSH_LOADS_F.read_text())["names"], ""
+        except Exception:
+            pass
+    last_fail = caches.get("ssh_fail")
+    if not force and last_fail and time.time() - last_fail[0] < 300:
+        return [], last_fail[1]                        # do not hammer SSH after a failure
+    try:
+        names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
+    except Exception as e:
+        caches["ssh_fail"] = (time.time(), str(e))
+        return [], str(e)
+    caches.pop("ssh_fail", None)
+    SSH_LOADS_F.write_text(json.dumps(dict(fetched=time.time(), host=ssh_host(), names=names)))
+    return names, ""
+
+
 def ssh_host():
     return (settings.get("ssh_host") or settings.get("host") or "").strip()
 
@@ -183,12 +220,20 @@ def ssh_host():
 async def test_ssh():
     if not settings.get("ssh_user") or not ssh_host():
         return dict(ok=False, message="Enter an SSH username (and host, or set the CUCM publisher first).")
-    caches.pop("ssh", None)
-    try:
-        names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
-        return dict(ok=True, message=f"OK - {len(names)} firmware loads found on TFTP")
-    except Exception as e:
-        return dict(ok=False, message=str(e))
+    names, err = await ssh_loads(force=True)
+    if err:
+        return dict(ok=False, message=err)
+    return dict(ok=True, message=f"OK - {len(names)} firmware loads found on TFTP and saved (no need to reconnect)")
+
+
+@app.post("/api/loads/refresh-ssh")
+async def refresh_ssh_loads():
+    """Manual re-read of the TFTP firmware list (e.g. after installing a new device pack)."""
+    names, err = await ssh_loads(force=True)
+    caches.clear()
+    if err:
+        raise HTTPException(502, err)
+    return dict(count=len(names))
 
 
 @app.get("/api/models")
@@ -222,13 +267,8 @@ async def get_loads(model: str):
     found = set(caches["inuse"][1].get(m["product"], set()))
     ssh_note = ""
     if settings.get("ssh_user"):
-        if "ssh" not in caches or now - caches["ssh"][0] > 300:
-            try:
-                caches["ssh"] = (now, await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"]), "")
-            except Exception as e:
-                caches["ssh"] = (now, [], str(e))
-        ssh_note = caches["ssh"][2]
-        for n in caches["ssh"][1]:
+        names_all, ssh_note = await ssh_loads()
+        for n in names_all:
             if re.search(m["fam"], n, re.I):
                 found.add(n)
     for n in caches["tftp"][1]:

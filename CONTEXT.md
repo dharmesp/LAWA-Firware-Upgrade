@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.23)
+## Current state (v1.0.24)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.24** SSH is used once: firmware list from `file list tftp *.loads` saved to ssh_loads.json (gitignored, kept across updates/restarts), reused for all dropdowns, page loads and phone adds. Refetched only via "Refresh firmware list from CUCM" button (POST /api/loads/refresh-ssh) or when SSH host/user/password or CUCM host change; failures are not retried for 5 min. Settings shows when the list was fetched.
 - **v1.0.23** Layout: header row was given the 112px row height (big gap above first phone) - height now only on tbody rows; shorter dropdown placeholders. Phone version cleaned to the load name (root@sip88xx.x -> sip88xx.x) via phonepage.clean(). Headless Chrome screenshots do not work in this environment.
 - **v1.0.22** Skip Stage 1: Stage 1 dropdown first option "Skip Stage 1 (already on correct firmware)"; hint text under targets ("Stage 1 will be skipped" / "already on this firmware"); backend already skips satisfied steps. Separate "CUCM SSH login" Settings card (ssh_host, ssh_user, ssh_password, own "Save & test SSH" button -> POST /api/settings/test-ssh); SSH host defaults to the publisher.
 - **v1.0.21** (1) Optional SSH listing of ALL TFTP loads (`sshloads.py`, paramiko; Settings: OS admin user/password -> `file list tftp *.loads`), filtered per model family; test shows in Settings test. (2) Target firmware: Stage 1 = real dropdown of CUCM (non-MPP) loads, Stage 2 = dropdown of MPP loads (name contains "MPP") - replaced datalist inputs that filtered to one value. (3) Layout stability: table-layout fixed with colgroup widths, fixed row height, identical innerHTML writes skipped (global setter patch; use replaceChildren() to clear), log text only rewritten when changed.
