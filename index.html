@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Phone Upgrade</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--bd:#d9dde3;--tx:#1d2330;--mut:#6b7280;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--pri:#1d4ed8}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:#111827;color:#fff;padding:10px 20px;display:flex;gap:24px;align-items:center}
+header h1{font-size:16px;margin:0}header a{color:#cbd5e1;cursor:pointer;padding:4px 2px}header a.on{color:#fff;border-bottom:2px solid #60a5fa}
+main{padding:16px 20px}.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:14px}
+input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:#fff}
+button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;cursor:pointer}
+button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5;cursor:default}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:var(--mut);font-size:12px}
+.b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff;background:#6b7280}
+.b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.bad{background:var(--bad)}.b.pri{background:var(--pri)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#cbd5e1;margin-right:4px}.dot.on{background:var(--ok)}
+.chips{display:flex;gap:3px;margin-bottom:4px}.chip{font-size:11px;padding:1px 6px;border-radius:4px;background:#e5e7eb;color:#6b7280}.chip.done{background:#bbf7d0;color:#166534}.chip.cur{background:#bfdbfe;color:#1e3a8a;font-weight:600}
+.f{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;max-width:760px;align-items:center}.f input,.f textarea{width:100%}
+.err{color:var(--bad);font-size:12px}.hid{display:none}pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:#f3f4f6;padding:6px;border-radius:4px;max-height:160px;overflow:auto}
+td input{width:230px;margin-bottom:3px;display:block}
+</style></head><body>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate()">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<main>
+<section id="d">
+ <div class="card">
+  <div class="bar">
+   <input id="mac" placeholder="MAC (AABB.CCDD.EEFF)" size="22">
+   <select id="model"></select>
+      <button class="p" id="add">Add phone</button>
+   <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
+   <span id="addmsg" class="err"></span>
+  </div>
+  <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" rows="4" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 7841"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
+  <div class="mut" style="margin-top:6px">Phone is added to CUCM with no lines and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
+ </div>
+ <div class="bar" style="margin-bottom:8px"><button class="p" onclick="submitAll()">Submit all ready</button><span class="mut">Phones are monitored in parallel (CUCM RIS + ping + phone web page every 4s).</span></div>
+ <table><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware (active / inactive)</th><th>Target firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+ <p id="empty" class="mut">No phones yet.</p>
+</section>
+<section id="s" class="hid">
+ <div class="card"><h3 style="margin-top:0">CUCM connection</h3><div class="f">
+  <label>CUCM publisher IP/host</label><input id="s_host">
+  <label>AXL username</label><input id="s_username">
+  <label>AXL password</label><input id="s_password" type="password" placeholder="(unchanged)">
+  <label>AXL version</label><input id="s_axl_version" placeholder="14.0">
+  <label>TFTP server (blank = publisher)</label><input id="s_tftp">
+  <label>Load server for phones (optional)</label><input id="s_load_server" placeholder="blank = leave default">
+ </div></div>
+ <div class="card"><h3 style="margin-top:0">Default phone template</h3>
+  <div class="mut" style="margin-bottom:8px">Name of an existing CUCM phone to copy Device Pool, CSS, Location, Common Phone Profile and SIP Profile from. Lines are never copied. Fields below are fallbacks.</div><div class="f">
+  <label>Template phone name</label><input id="s_template_phone" placeholder="e.g. SEPTEMPLATE01">
+  <label>Device pool (fallback)</label><input id="s_devicePoolName">
+  <label>Common phone profile (fallback)</label><input id="s_commonPhoneConfigName">
+  <label>Location (fallback)</label><input id="s_locationName">
+  <label>Calling search space (fallback)</label><input id="s_callingSearchSpaceName">
+  <label>SIP profile (fallback)</label><input id="s_sipProfileName" placeholder="Standard SIP Profile">
+ </div></div>
+ <div class="card"><h3 style="margin-top:0">Firmware</h3><div class="f">
+  <label>Preferred MPP load per model</label><div id="mppbox"></div>
+  <label>Extra load names<br><span class="mut">one per line, optional "7841=loadname"</span></label><textarea id="s_extra_loads" rows="3"></textarea>
+  <label>Delete from CUCM after MPP</label><label><input type="checkbox" id="s_auto_delete" style="width:auto"> yes</label>
+ </div>
+ <p class="mut">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</p></div>
+ <div class="bar"><button class="p" onclick="saveSettings()">Save</button><button onclick="testSettings()">Save &amp; test connection</button><span id="smsg"></span></div>
+ <pre id="testout" class="hid"></pre>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
+function tab(t){for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
+const SF=['host','username','axl_version','tftp','load_server','template_phone','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','extra_loads'];
+async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;
+ el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
+ el('mppbox').innerHTML='';for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');l.style.marginBottom='4px';l.append(m+' ',i);el('mppbox').append(l)}}
+async function saveSettings(){const b={password:el('s_password').value,auto_delete:el('s_auto_delete').checked,mpp_loads:{}};for(const k of SF)b[k]=el('s_'+k).value;
+ for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});el('smsg').textContent='Saved';setTimeout(()=>el('smsg').textContent='',2000);loads={}}
+async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
+async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
+el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');el('mac').value='';el('mac').focus()}catch(e){el('addmsg').textContent=e.message}};
+for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
+async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}el('addmsg').textContent=errs.join(' | ');if(!errs.length)el('bulk').value=''}
+async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
+function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
+function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
+<td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act></div><small class=inact></small></td>
+<td class=tg><input class=t1 placeholder="Stage 1: CUCM firmware" list=""><input class=t2 placeholder="Stage 2: MPP firmware"><small class=tgmsg></small></td>
+<td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
+<td class=btns style="white-space:nowrap"></td>`;
+ const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
+ t1.oninput=()=>sel[p.mac].t1=t1.value;t2.oninput=()=>sel[p.mac].t2=t2.value;
+ t1.setAttribute('list','dl1_'+p.model);t2.setAttribute('list','dl2_'+p.model);
+ if(!p.mpp_capable){t2.classList.add('hid');tr.querySelector('.tgmsg').textContent='No MPP / not supported by Webex Calling'}
+ getLoads(p.model).then(L=>{dl('dl1_'+p.model,L.stage1);dl('dl2_'+p.model,L.mpp);if(!sel[p.mac].t1)t1.value=sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)t2.value=sel[p.mac].t2=L.mpp_default||'';if(L.err)tr.querySelector('.tgmsg').textContent='Load list: '+L.err});
+ t1.value=sel[p.mac].t1;t2.value=sel[p.mac].t2;return tr}
+const STAGES=['Added','Registered','Stage 1','MPP','Done'];
+function chips(p){const hasMpp=p.plan.some(x=>x[0]=='mpp'),hasS1=p.plan.some(x=>x[0]=='stage1');let cur=0;
+ if(p.state=='adding')cur=0;else if(p.state=='waiting_reg')cur=1;else if(p.state=='ready')cur=2;else if(p.state=='upgrading')cur=p.plan[p.step]&&p.plan[p.step][0]=='mpp'?3:2;else if(p.state=='done')cur=5;
+ return STAGES.map((s,i)=>(i==2&&p.plan.length&&!hasS1)||(i==3&&p.plan.length&&!hasMpp)?'':`<span class="chip ${i<cur?'done':i==cur?'cur':''}">${s}</span>`).join('')}
+function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
+ q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
+ q('.ip').textContent=p.ip||'waiting for CUCM...';if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
+ const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');q('.cl').textContent=p.cucm_load?'CUCM sees: '+p.cucm_load:'';
+ q('.act').innerHTML=p.active?`<b>${p.active}</b>`:'<span class=mut>detecting...</span>';q('.inact').textContent=p.inactive?'inactive: '+p.inactive:'';
+ q('.chips').innerHTML=chips(p);q('.detail').textContent=p.detail;q('.err').textContent=p.error;
+ const pre=q('pre'),open=q('details').open;pre.textContent=p.log.join('\n');
+ const b=q('.btns');const can=p.state=='ready'||p.state=='waiting_reg'||p.state=='done';const busy=p.state=='upgrading'||p.state=='adding';
+ const key=p.state+p.error;if(b.dataset.k!=key){b.dataset.k=key;b.innerHTML='';
+  const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
+  if(p.state=='ready'||p.state=='waiting_reg')add('Submit',()=>submit(p.mac),'p');
+  if(p.state=='error')add('Retry',()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'p');
+  if(!busy)add('Remove',()=>{if(confirm('Remove from dashboard and delete '+p.name+' from CUCM?'))api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'})});
+  if(p.state=='done'||p.state=='error')add('Dismiss',()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}))}
+ q('.t1').disabled=q('.t2').disabled=busy||p.state=='done'}
+async function submit(mac){try{await api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])})}catch(e){alert(mac+': '+e.message)}}
+async function submitAll(){for(const mac in rows)if(rows[mac].querySelector('.btns button.p')?.textContent=='Submit'&&phoneState[mac]=='ready')await submit(mac)}
+let phoneState={};
+function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;upd(p)}
+ for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
+async function checkUpdate(){const b=el('upd');b.disabled=true;b.textContent='Checking...';try{const r=await api('/api/update/check');
+ if(r.error){alert(r.error)}else if(r.update_available){if(confirm('Update '+r.current+' -> '+r.latest+'?
+Settings and phone list are kept. The app will restart.')){b.textContent='Updating...';await api('/api/update/apply',{method:'POST'});el('conn').textContent='restarting...';setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000);return}}else alert('You are up to date ('+r.current+')')}catch(e){alert(e.message)}b.disabled=false;b.textContent='Check for updates'}
+(async()=>{api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available)el('upd').className='p'});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');
+ const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';render(JSON.parse(e.data))};es.onerror=()=>el('conn').textContent='disconnected - retrying';
+ const s=await api('/api/settings');if(!s.host)tab('s')})();
+</script></body></html>

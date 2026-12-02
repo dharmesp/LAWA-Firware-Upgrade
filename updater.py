@@ -1,0 +1,73 @@
+"""Self-update from GitHub: download the repo zip, overwrite app files, restart."""
+import io
+import os
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+import requests
+
+REPO = "dharmesp/LAWA-Firware-Upgrade"
+BRANCH = "main"
+BASE = Path(__file__).parent
+KEEP = {"settings.json", "phones.json", ".venv", ".git", "__pycache__"}  # never overwritten
+
+
+def local_version():
+    f = BASE / "VERSION"
+    return f.read_text().strip() if f.exists() else "0"
+
+
+def remote_version():
+    r = requests.get(f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/VERSION", timeout=10)
+    r.raise_for_status()
+    return r.text.strip()
+
+
+def _vt(v):
+    return tuple(int(x) if x.isdigit() else 0 for x in v.split("."))
+
+
+def check():
+    cur = local_version()
+    try:
+        rem = remote_version()
+    except Exception as e:
+        return dict(current=cur, error=f"Cannot reach GitHub: {e}")
+    return dict(current=cur, latest=rem, update_available=_vt(rem) > _vt(cur))
+
+
+def apply():
+    """Download + extract latest code over BASE. Returns list of updated files."""
+    r = requests.get(f"https://github.com/{REPO}/archive/refs/heads/{BRANCH}.zip", timeout=60)
+    r.raise_for_status()
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    old_req = (BASE / "requirements.txt").read_bytes() if (BASE / "requirements.txt").exists() else b""
+    done = []
+    for info in z.infolist():
+        if info.is_dir():
+            continue
+        parts = Path(info.filename).parts[1:]          # drop "<repo>-<branch>/" prefix
+        if not parts or parts[0] in KEEP or (len(parts) == 1 and parts[0] in KEEP):
+            continue
+        dest = (BASE.joinpath(*parts)).resolve()
+        if BASE.resolve() not in dest.parents:           # zip-slip guard
+            continue
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(z.read(info))
+        done.append("/".join(parts))
+    new_req = (BASE / "requirements.txt").read_bytes() if (BASE / "requirements.txt").exists() else b""
+    if new_req != old_req:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "-r", str(BASE / "requirements.txt")], check=False)
+    return done
+
+
+def restart(port):
+    """Start a replacement server after this one has released the port, then exit."""
+    flags = 0x08000000 | 0x00000008 if os.name == "nt" else 0   # no window | detached
+    cmd = (f'import time,subprocess,sys;time.sleep(2);'
+           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port","{port}"],cwd=r"{BASE}")')
+    subprocess.Popen([sys.executable, "-c", cmd], cwd=str(BASE), creationflags=flags,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
+    os._exit(0)

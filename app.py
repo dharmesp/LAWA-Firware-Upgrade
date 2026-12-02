@@ -1,0 +1,473 @@
+"""Phone firmware upgrade dashboard: FastAPI backend + monitor loop."""
+import asyncio
+import json
+import os
+import re
+import threading
+import time
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, StreamingResponse
+from pydantic import BaseModel
+
+import updater
+from cucm import MODELS, AxlError, Cucm, phone_web
+
+BASE = Path(__file__).parent
+SETTINGS_F = BASE / "settings.json"
+PHONES_F = BASE / "phones.json"
+STEP_TIMEOUT = 25 * 60
+TICK = 4
+
+DEFAULT_SETTINGS = dict(
+    host="", username="", password="", axl_version="14.0", tftp="", load_server="",
+    template_phone="", devicePoolName="", commonPhoneConfigName="", locationName="",
+    callingSearchSpaceName="", sipProfileName="", auto_delete=True,
+    mpp_loads={}, extra_loads="",
+)
+
+app = FastAPI()
+axl_lock = threading.Lock()   # CUCM AXL throttles writes (~20/min): serialize and back off
+phones = {}                   # mac -> dict
+settings = dict(DEFAULT_SETTINGS)
+caches = {}                   # name -> (time, value)
+version = 0
+
+
+def load_state():
+    global settings, phones
+    if SETTINGS_F.exists():
+        settings = {**DEFAULT_SETTINGS, **json.loads(SETTINGS_F.read_text())}
+    if PHONES_F.exists():
+        phones = json.loads(PHONES_F.read_text())
+        for p in phones.values():
+            if p["state"] == "adding" or p.get("phase") == "apply":
+                p["state"], p["error"] = "error", "Interrupted by app restart - use Retry"
+
+
+def save_phones():
+    global version
+    version += 1
+    PHONES_F.write_text(json.dumps(phones, indent=1))
+
+
+def log(p, msg):
+    p["log"].append(f"{time.strftime('%H:%M:%S')}  {msg}")
+    p["log"] = p["log"][-60:]
+
+
+def cucm():
+    if not settings["host"] or not settings["username"]:
+        raise HTTPException(400, "Fill in CUCM settings first")
+    return Cucm(settings)
+
+
+def axl_call(fn, *a, retries=4):
+    """Run an AXL call serialized, retrying on throttling."""
+    for i in range(retries):
+        with axl_lock:
+            try:
+                return fn(*a)
+            except AxlError as e:
+                if "throttl" not in str(e).lower() and "rate" not in str(e).lower():
+                    raise
+        time.sleep(15 * (i + 1))
+    raise AxlError("AXL throttled - gave up")
+
+
+# ---------------- settings ----------------
+class SettingsIn(BaseModel):
+    model_config = {"extra": "allow"}
+
+
+@app.get("/api/settings")
+def get_settings():
+    s = dict(settings)
+    s["has_password"] = bool(s.pop("password"))
+    return s
+
+
+@app.put("/api/settings")
+def put_settings(body: dict):
+    global settings
+    pw = body.pop("password", "")
+    body.pop("has_password", None)
+    new = {**settings, **{k: v for k, v in body.items() if k in DEFAULT_SETTINGS}}
+    if pw:
+        new["password"] = pw
+    settings = new
+    SETTINGS_F.write_text(json.dumps(settings, indent=1))
+    caches.clear()
+    return {"ok": True}
+
+
+@app.post("/api/settings/test")
+async def test_settings():
+    c = cucm()
+    out = {}
+    try:
+        out["axl"] = "OK - CUCM " + await asyncio.to_thread(axl_call, c.version)
+    except Exception as e:
+        out["axl"] = f"FAILED: {e}"
+    try:
+        await asyncio.to_thread(c.ris, ["SEP000000000000"])
+        out["ris"] = "OK"
+    except Exception as e:
+        out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
+    t = settings["template_phone"].strip()
+    if t:
+        try:
+            await asyncio.to_thread(axl_call, c.get_phone, t)
+            out["template"] = f"OK - phone '{t}' found"
+        except Exception as e:
+            out["template"] = f"FAILED: {e}"
+    return out
+
+
+@app.get("/api/models")
+def get_models():
+    return {k: dict(mpp=v["mpp"], proto=v["proto"]) for k, v in MODELS.items()}
+
+
+@app.get("/api/loads")
+async def get_loads(model: str):
+    """Firmware choices for a model: CUCM device default + TFTP-cached + user-listed."""
+    if model not in MODELS:
+        raise HTTPException(404)
+    c = cucm()
+    now = time.time()
+    if "dd" not in caches or now - caches["dd"][0] > 120:
+        try:
+            dd = await asyncio.to_thread(axl_call, c.device_defaults)
+        except Exception:
+            dd = {}
+        caches["dd"] = (now, dd)
+    if "tftp" not in caches or now - caches["tftp"][0] > 120:
+        caches["tftp"] = (now, await asyncio.to_thread(c.tftp_loads))
+    m = MODELS[model]
+    default = caches["dd"][1].get(m["product"], {}).get("load", "")
+    found = set()
+    for n in caches["tftp"][1]:
+        if re.search(m["fam"], n, re.I):
+            found.add(n)
+    for line in settings["extra_loads"].splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        mk, _, ln = line.partition("=") if "=" in line else ("", "", line)
+        if not mk or mk.strip() == model:
+            found.add(ln.strip())
+    if default:
+        found.add(default)
+    names = sorted(found, reverse=True)
+    return dict(default=default, mpp_default=settings["mpp_loads"].get(model, ""),
+                stage1=[n for n in names if "mpp" not in n.lower()],
+                mpp=[n for n in names if "mpp" in n.lower()], can_mpp=m["mpp"])
+
+
+# ---------------- phones ----------------
+class AddIn(BaseModel):
+    mac: str
+    model: str
+    ip: str = ""
+
+
+def norm_mac(s):
+    m = re.sub(r"[^0-9A-Fa-f]", "", s).upper()
+    if len(m) != 12:
+        raise HTTPException(400, f"Bad MAC: {s}")
+    return m
+
+
+@app.post("/api/phones")
+async def add_phone(body: AddIn):
+    mac = norm_mac(body.mac)
+    if body.model not in MODELS:
+        raise HTTPException(400, "Unknown model")
+    if mac in phones and phones[mac]["state"] != "removed":
+        raise HTTPException(409, "Already on dashboard")
+    c = cucm()
+    p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
+             state="adding", reg="Unknown", cucm_load="", active="", inactive="", ping=False, web=False,
+             t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
+             preexisting=False, started=0, reset_at=0, saw_down=False, added=time.time())
+    phones[mac] = p
+    save_phones()
+    asyncio.create_task(do_add(p, c))
+    return p
+
+
+async def do_add(p, c):
+    try:
+        exists = await asyncio.to_thread(axl_call, c.phone_exists, p["name"])
+        if exists:
+            p["preexisting"] = True
+            log(p, "Phone already existed in CUCM - will be used as is (never auto-deleted)")
+        else:
+            await asyncio.to_thread(axl_call, c.add_phone, p["mac"], p["model"], settings)
+            log(p, "Added to CUCM (no lines, web access enabled)")
+        p["state"], p["detail"] = "waiting_reg", "Waiting for phone to register..."
+    except Exception as e:
+        p["state"], p["error"], p["detail"] = "error", str(e), "Add failed"
+        log(p, f"ADD FAILED: {e}")
+    save_phones()
+
+
+class SubmitIn(BaseModel):
+    t1: str = ""
+    t2: str = ""
+
+
+@app.post("/api/phones/{mac}/submit")
+async def submit(mac: str, body: SubmitIn):
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    plan = []
+    if body.t1.strip():
+        plan.append(("stage1", body.t1.strip()))
+    if body.t2.strip():
+        if not p["mpp_capable"]:
+            raise HTTPException(400, "This model has no MPP / Webex Calling support")
+        plan.append(("mpp", body.t2.strip()))
+    if not plan:
+        raise HTTPException(400, "Pick at least one firmware")
+    p.update(t1=body.t1.strip(), t2=body.t2.strip(), plan=plan, step=0, error="")
+    log(p, f"Submitted plan: {' -> '.join(t for _, t in plan)}")
+    start_step(p)
+    return p
+
+
+def start_step(p):
+    """Skip steps already satisfied, else kick off the AXL apply for the current step."""
+    c = cucm()
+    while p["step"] < len(p["plan"]):
+        kind, target = p["plan"][p["step"]]
+        cur = p["active"] or p["cucm_load"]
+        if load_match(cur, target):
+            log(p, f"Step {p['step'] + 1} ({kind}) already on {target} - skipping")
+            p["step"] += 1
+            continue
+        p.update(state="upgrading", phase="apply", started=time.time(), saw_down=False, error="",
+                 detail=f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'}: applying {target}")
+        asyncio.create_task(do_apply(p, c, kind, target))
+        save_phones()
+        return
+    asyncio.create_task(finish(p, c))
+
+
+async def do_apply(p, c, kind, target):
+    try:
+        if not await asyncio.to_thread(c.tftp_has, target):
+            log(p, f"WARNING: {target} not found on TFTP {c.tftp}:6970 (check name) - continuing")
+        await asyncio.to_thread(axl_call, c.set_load, p["name"], target, settings["load_server"])
+        log(p, f"Phone Load Name set to {target}" + (f", load server {settings['load_server']}" if settings["load_server"] else ""))
+        await asyncio.to_thread(axl_call, c.reset, p["name"])
+        log(p, "Reset sent - phone is rebooting")
+        p.update(phase="verify", reset_at=time.time(), detail="Reset sent, waiting for phone to reboot...")
+    except Exception as e:
+        p.update(state="error", error=str(e), detail="Apply failed", phase="")
+        log(p, f"APPLY FAILED: {e}")
+    save_phones()
+
+
+async def finish(p, c):
+    p["phase"] = ""
+    mpp_done = any(k == "mpp" for k, _ in p["plan"])
+    if mpp_done and settings["auto_delete"] and not p["preexisting"]:
+        try:
+            await asyncio.to_thread(axl_call, c.remove_phone, p["name"])
+            log(p, "MPP done - removed from CUCM")
+            p["detail"] = "Done - MPP, removed from CUCM"
+        except Exception as e:
+            log(p, f"Could not remove from CUCM: {e}")
+            p["detail"] = "Done - but removal from CUCM failed"
+    else:
+        p["detail"] = "Done" + (" (left in CUCM)" if not mpp_done else "")
+    p["state"] = "done"
+    save_phones()
+
+
+def load_match(cur, target):
+    cur, target = (cur or "").lower().strip(), (target or "").lower().strip()
+    return bool(cur and target and (cur == target or target in cur))
+
+
+@app.post("/api/phones/{mac}/retry")
+async def retry(mac: str):
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    p["error"] = ""
+    if p["plan"] and p["step"] < len(p["plan"]):
+        start_step(p)
+    elif not any("Added to CUCM" in l or "already existed" in l for l in p["log"]):
+        p.update(state="adding", detail="Adding to CUCM...")
+        asyncio.create_task(do_add(p, cucm()))
+    else:
+        p.update(state="waiting_reg", detail="Waiting for phone to register...")
+    save_phones()
+    return p
+
+
+@app.post("/api/phones/{mac}/remove")
+async def remove(mac: str, cucm_too: bool = False):
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    if cucm_too:
+        try:
+            await asyncio.to_thread(axl_call, cucm().remove_phone, p["name"])
+        except Exception as e:
+            raise HTTPException(500, f"CUCM: {e}")
+    phones.pop(mac, None)
+    save_phones()
+    return {"ok": True}
+
+
+@app.get("/api/phones")
+def list_phones():
+    return list(phones.values())
+
+
+# ---------------- monitor loop ----------------
+async def ping(ip):
+    args = ["ping", "-n", "1", "-w", "1000", ip] if os.name == "nt" else ["ping", "-c", "1", "-W", "1", ip]
+    try:
+        pr = await asyncio.create_subprocess_exec(
+            *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+            creationflags=0x08000000 if os.name == "nt" else 0)
+        return (await pr.wait()) == 0
+    except Exception:
+        return False
+
+
+async def observe(p, ris):
+    r = ris.get(p["name"])
+    if r:
+        p["reg"] = r["status"]
+        p["cucm_load"] = r["load"] or p["cucm_load"]
+        if r["ip"] and r["status"] == "Registered":
+            p["ip"] = r["ip"]
+    if not p["ip"]:          # IP is unknown until CUCM reports it at registration
+        p["ping"] = p["web"] = False
+        return
+    p["ping"] = await ping(p["ip"])
+    if p["ping"]:
+        w = await asyncio.to_thread(phone_web, p["ip"])
+        p["web"] = bool(w)
+        if w:
+            p["active"], p["inactive"] = w["active"] or p["active"], w["inactive"]
+    else:
+        p["web"] = False
+
+
+def evaluate(p):
+    """State machine, run once per tick after observation."""
+    if p["state"] == "waiting_reg":
+        if p["reg"] == "Registered":
+            p["state"], p["detail"] = "ready", "Registered - choose firmware and submit"
+            log(p, f"Registered (load {p['cucm_load'] or '?'})")
+        else:
+            p["detail"] = "Waiting for phone to register" + ("" if p["ping"] else " (no ping yet)")
+        return
+    if p["state"] != "upgrading" or p["phase"] != "verify":
+        return
+    kind, target = p["plan"][p["step"]]
+    elapsed = time.time() - p["reset_at"]
+    label = "Stage 1" if kind == "stage1" else "Stage 2 (MPP)"
+    if not p["ping"]:
+        if not p["saw_down"]:
+            log(p, "Phone went down (rebooting / flashing)")
+        p["saw_down"] = True
+        p["detail"] = f"{label}: phone offline (rebooting/flashing)"
+    elif not p["web"]:
+        p["detail"] = f"{label}: phone answers ping, web not up yet"
+    elif load_match(p["inactive"], target) and not load_match(p["active"], target):
+        p["detail"] = f"{label}: {target} downloaded, activating"
+    else:
+        p["detail"] = f"{label}: phone up, verifying load"
+    web_ok = p["web"] and (load_match(p["active"], target) or (kind == "mpp" and "mpp" in p["active"].lower()))
+    ris_ok = p["reg"] == "Registered" and load_match(p["cucm_load"], target)
+    done = False
+    if kind == "stage1":
+        done = ris_ok or (web_ok and elapsed > 90 and p["saw_down"])
+    else:
+        done = web_ok and p["saw_down"] and elapsed > 30
+        if not done and p["saw_down"] and p["ping"] and not p["web"] and elapsed > 360 and p["reg"] != "Registered":
+            log(p, "Phone is up but web not reachable - assuming MPP; verify manually")
+            done = True
+    if done:
+        log(p, f"{label} complete: {p['active'] or p['cucm_load']}")
+        p["step"] += 1
+        start_step(p)
+    elif elapsed > STEP_TIMEOUT:
+        p.update(state="error", error=f"{label} timed out after {STEP_TIMEOUT // 60} min", detail="Timed out")
+        log(p, p["error"])
+
+
+async def monitor():
+    while True:
+        try:
+            live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "upgrading", "error")
+                    and p["state"] != "adding"]
+            if live and settings["host"]:
+                try:
+                    ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live if not p.get("removed")])
+                except Exception as e:
+                    ris = {}
+                    for p in live:
+                        if p["state"] == "upgrading" and not p.get("ris_warned"):
+                            p["ris_warned"] = True
+                            log(p, f"RIS poll failed: {e}")
+                await asyncio.gather(*(observe(p, ris) for p in live))
+                for p in live:
+                    evaluate(p)
+                save_phones()
+        except Exception as e:
+            print("monitor error", e)
+        await asyncio.sleep(TICK)
+
+
+@app.on_event("startup")
+async def startup():
+    load_state()
+    asyncio.create_task(monitor())
+
+
+@app.get("/api/stream")
+async def stream():
+    async def gen():
+        seen = -1
+        while True:
+            if seen != version:
+                seen = version
+                yield f"data: {json.dumps(list(phones.values()))}\n\n"
+            else:
+                yield ": ping\n\n"
+            await asyncio.sleep(1)
+    return StreamingResponse(gen(), media_type="text/event-stream")
+
+
+PORT = int(os.environ.get("PHONEUPGRADE_PORT", "8080"))
+
+
+@app.get("/api/update/check")
+async def update_check():
+    return await asyncio.to_thread(updater.check)
+
+
+@app.post("/api/update/apply")
+async def update_apply():
+    try:
+        files = await asyncio.to_thread(updater.apply)
+    except Exception as e:
+        raise HTTPException(500, f"Update failed: {e}")
+    asyncio.get_running_loop().call_later(1.0, updater.restart, PORT)
+    return {"updated": len(files), "restarting": True}
+
+
+@app.get("/")
+def index():
+    return FileResponse(BASE / "index.html")
