@@ -26,9 +26,18 @@ def local_version():
 
 
 def remote_version():
-    r = requests.get(f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/VERSION", timeout=10)
-    r.raise_for_status()
-    return r.text.strip()
+    """Newest VERSION on GitHub. The API is fresher than raw.githubusercontent (which caches ~5 min)."""
+    hdr = {"Cache-Control": "no-cache", "Accept": "application/vnd.github.raw", "User-Agent": "phone-upgrade-updater"}
+    errs = []
+    for url in (f"https://api.github.com/repos/{REPO}/contents/VERSION?ref={BRANCH}",
+                f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/VERSION?t={int(time.time())}"):
+        try:
+            r = requests.get(url, headers=hdr, timeout=10)
+            r.raise_for_status()
+            return r.text.strip()
+        except Exception as e:
+            errs.append(str(e))
+    raise RuntimeError(errs[-1])
 
 
 def _vt(v):
@@ -74,7 +83,7 @@ def restart(port):
     """Start a replacement server after this one has released the port, then exit."""
     flags = 0x08000000 | 0x00000008 if os.name == "nt" else 0   # no window | detached
     cmd = (f'import time,subprocess,sys;time.sleep(2);'
-           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port","{port}"],cwd=r"{BASE}")')
+           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port","{port}","--timeout-graceful-shutdown","3"],cwd=r"{BASE}")')
     subprocess.Popen([sys.executable, "-c", cmd], cwd=str(BASE), creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     os._exit(0)

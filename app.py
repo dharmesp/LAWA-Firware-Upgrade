@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
@@ -39,6 +39,7 @@ phones = {}                   # mac -> dict
 settings = dict(DEFAULT_SETTINGS)
 caches = {}                   # name -> (time, value)
 version = 0
+shutting_down = False
 
 
 def load_state():
@@ -436,6 +437,12 @@ async def monitor():
         await asyncio.sleep(TICK)
 
 
+@app.on_event("shutdown")
+async def shutdown():
+    global shutting_down
+    shutting_down = True      # ends open SSE streams so Ctrl+C exits promptly
+
+
 @app.on_event("startup")
 async def startup():
     load_state()
@@ -446,7 +453,7 @@ async def startup():
 async def stream():
     async def gen():
         seen = -1
-        while True:
+        while not shutting_down:
             if seen != version:
                 seen = version
                 yield f"data: {json.dumps(list(phones.values()))}\n\n"
@@ -456,7 +463,7 @@ async def stream():
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
-PORT = int(os.environ.get("PHONEUPGRADE_PORT", "8080"))
+PORT = int(os.environ.get("PHONEUPGRADE_PORT", "8080"))  # overridden per request below
 
 
 @app.get("/api/update/check")
@@ -465,12 +472,12 @@ async def update_check():
 
 
 @app.post("/api/update/apply")
-async def update_apply():
+async def update_apply(request: Request):
     try:
         files = await asyncio.to_thread(updater.apply)
     except Exception as e:
         raise HTTPException(500, f"Update failed: {e}")
-    asyncio.get_running_loop().call_later(1.0, updater.restart, PORT)
+    asyncio.get_running_loop().call_later(1.0, updater.restart, request.url.port or PORT)
     return {"updated": len(files), "restarting": True}
 
 
