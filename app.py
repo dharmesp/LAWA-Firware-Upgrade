@@ -27,7 +27,13 @@ SSH_LOADS_F = BASE / "ssh_loads.json"      # firmware list fetched once over SSH
 PHONES_F = BASE / "phones.json"
 STEP_TIMEOUT = 25 * 60
 TICK = 2          # ping + phone web checks (local, cheap)
-RIS_EVERY = 5     # CUCM RIS allows ~15 requests/min, stay well under
+RIS_FAST = 5      # seconds between RIS polls while a phone is registering / upgrading (RIS allows ~15/min)
+RIS_IDLE = 20     # ... when every phone is just sitting there waiting for the user
+CACHE_TTL = 1800  # firmware / profile lists change rarely: ask CUCM at most every 30 min (or on demand)
+READ_GAP = 0.3    # minimum seconds between AXL read calls
+WRITE_GAP = 3.0   # minimum seconds between AXL writes (CUCM default throttle is ~20 writes/min)
+WRITE_FNS = {"add_phone", "set_load", "reset", "remove_phone"}
+_axl_last = [0.0]
 
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
@@ -89,13 +95,19 @@ def cucm():
 
 def axl_call(fn, *a, retries=4):
     """Run an AXL call serialized, retrying on throttling."""
+    gap = WRITE_GAP if getattr(fn, "__name__", "") in WRITE_FNS else READ_GAP
     for i in range(retries):
         with axl_lock:
+            wait = gap - (time.time() - _axl_last[0])
+            if wait > 0:
+                time.sleep(wait)             # pace calls so many phones never burst CUCM
             try:
                 return fn(*a)
             except AxlError as e:
                 if "throttl" not in str(e).lower() and "rate" not in str(e).lower():
                     raise
+            finally:
+                _axl_last[0] = time.time()
         time.sleep(15 * (i + 1))
     raise AxlError("AXL throttled - gave up")
 
@@ -161,9 +173,9 @@ async def test_settings():
 
 
 @app.get("/api/cucm/options")
-async def cucm_options():
+async def cucm_options(force: bool = False):
     """Pick-lists for the Settings page, read from CUCM (cached 2 min)."""
-    if "opts" in caches and time.time() - caches["opts"][0] < 120:
+    if not force and "opts" in caches and time.time() - caches["opts"][0] < CACHE_TTL:
         return caches["opts"][1]
     c = cucm()
     calls = dict(devicePools="listDevicePool", commonPhoneProfiles="listCommonPhoneConfig",
@@ -248,15 +260,15 @@ async def get_loads(model: str):
         raise HTTPException(404)
     c = cucm()
     now = time.time()
-    if "dd" not in caches or now - caches["dd"][0] > 120:
+    if "dd" not in caches or now - caches["dd"][0] > CACHE_TTL:
         try:
             dd = await asyncio.to_thread(axl_call, c.device_defaults)
         except Exception:
             dd = {}
         caches["dd"] = (now, dd)
-    if "tftp" not in caches or now - caches["tftp"][0] > 120:
+    if "tftp" not in caches or now - caches["tftp"][0] > CACHE_TTL:
         caches["tftp"] = (now, await asyncio.to_thread(c.tftp_loads))
-    if "inuse" not in caches or now - caches["inuse"][0] > 120:
+    if "inuse" not in caches or now - caches["inuse"][0] > CACHE_TTL:
         try:
             inuse = await asyncio.to_thread(axl_call, c.loads_in_use)
         except Exception:
@@ -303,6 +315,35 @@ def norm_mac(s):
     return m
 
 
+_exist_q = []
+
+
+async def exists_batched(c, name):
+    """Phones added within ~0.5 s share ONE database query instead of one getPhone each."""
+    fut = asyncio.get_running_loop().create_future()
+    _exist_q.append((name, fut))
+    if len(_exist_q) == 1:
+        asyncio.create_task(_flush_exist(c))
+    return await fut
+
+
+async def _flush_exist(c):
+    await asyncio.sleep(0.5)
+    batch = list(_exist_q)
+    _exist_q.clear()
+    names = [n for n, _ in batch]
+    try:
+        found = await asyncio.to_thread(axl_call, c.existing_devices, names)
+        for n, f in batch:
+            f.set_result(n in found)
+    except Exception:
+        for n, f in batch:                      # SQL not allowed for this user: fall back to getPhone
+            try:
+                f.set_result(await asyncio.to_thread(axl_call, c.phone_exists, n))
+            except Exception as e2:
+                f.set_exception(e2)
+
+
 @app.post("/api/phones")
 async def add_phone(body: AddIn):
     mac = norm_mac(body.mac)
@@ -312,7 +353,7 @@ async def add_phone(body: AddIn):
         raise HTTPException(409, "Already on dashboard")
     c = cucm()
     try:
-        exists = await asyncio.to_thread(axl_call, c.phone_exists, "SEP" + mac)
+        exists = await exists_batched(c, "SEP" + mac)
     except Exception as e:
         raise HTTPException(502, f"Could not check CUCM for SEP{mac}: {e}")
     if exists:
@@ -683,7 +724,8 @@ async def monitor():
         try:
             live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "stage2_ready", "upgrading", "error")]
             if live and settings["host"]:
-                if time.time() - ris_t >= RIS_EVERY:
+                busy = any(p["state"] in ("waiting_reg", "upgrading", "error") for p in live)
+                if time.time() - ris_t >= (RIS_FAST if busy else RIS_IDLE):
                     ris_t = time.time()
                     try:
                         ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live])

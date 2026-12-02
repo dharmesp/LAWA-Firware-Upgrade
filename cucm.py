@@ -185,6 +185,14 @@ class Cucm:
                 rows.append({lname(c.tag).lower(): (c.text or "").strip() for c in e})
         return rows
 
+    def existing_devices(self, names):
+        """One SQL query answering 'which of these SEP names already exist?' (instead of one getPhone per phone)."""
+        safe = [n for n in names if n.startswith("SEP") and len(n) == 15 and n[3:].isalnum()]
+        if not safe:
+            return set()
+        listing = ",".join("'" + n + "'" for n in safe)
+        return {r["name"] for r in self.sql_rows(f"select name from device where name in ({listing})")}
+
     def loads_in_use(self):
         """{ 'Cisco 8851': {'sip88xx.14-1-1-...', ...} } - every load assigned to a phone or set as a model default."""
         out = {}
