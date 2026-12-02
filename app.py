@@ -26,6 +26,8 @@ BASE = Path(__file__).parent
 SETTINGS_F = BASE / "settings.json"
 SSH_LOADS_F = BASE / "ssh_loads.json"      # firmware list fetched once over SSH and kept on disk
 PHONES_F = BASE / "phones.json"
+DURATIONS_F = BASE / "durations.json"      # how long each stage really took (drives the ETA bars)
+DEFAULT_ETA = 300                           # seconds, until we have learned real timings
 STEP_TIMEOUT = 25 * 60
 TICK = 2          # ping + phone web checks (local, cheap)
 RIS_FAST = 5      # seconds between RIS polls while a phone is registering / upgrading (RIS allows ~15/min)
@@ -551,6 +553,7 @@ def after_stage1(p):
 
 def complete_step(p):
     kind = p["plan"][p["step"]][0] if p["plan"] else ""
+    record_duration(p, kind)
     p["plan"], p["step"], p["phase"] = [], 0, ""
     if kind == "stage1":
         p["s1"] = "done"
@@ -558,6 +561,40 @@ def complete_step(p):
     else:
         p["s2"] = "done"
         asyncio.create_task(finish(p, cucm()))
+
+
+def _durations():
+    try:
+        return json.loads(DURATIONS_F.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def eta_for(kind, target, model):
+    """Expected seconds for a stage: median of the last real runs for this firmware, else this model, else 5 min."""
+    d = _durations()
+    for key in (f"{kind}|{target}", f"{kind}|model:{model}"):
+        v = d.get(key) or []
+        if v:
+            v = sorted(v)
+            return int(min(1800, max(60, v[len(v) // 2])))
+    return DEFAULT_ETA
+
+
+def record_duration(p, kind):
+    if p.get("run_kind") != kind or not p.get("started"):
+        return
+    secs = int(time.time() - p["started"])
+    p["run_kind"] = ""
+    if secs < 20:
+        return                                   # not a real flash
+    d = _durations()
+    for key in (f"{kind}|{p['plan'][0][1] if p.get('plan') else p.get('t1' if kind == 'stage1' else 't2', '')}", f"{kind}|model:{p.get('model', '')}"):
+        d[key] = (d.get(key, []) + [secs])[-5:]
+    try:
+        DURATIONS_F.write_text(json.dumps(d), encoding="utf-8")
+    except Exception:
+        pass
 
 
 def start_step(p):
@@ -568,7 +605,7 @@ def start_step(p):
         log(p, f"Already on {target} - nothing to upgrade")
         complete_step(p)
         return
-    p.update(state="upgrading", phase="apply", started=time.time(), saw_down=False, error="",
+    p.update(state="upgrading", phase="apply", started=time.time(), run_kind=kind, eta=eta_for(kind, target, p.get("model", "")), saw_down=False, error="",
              detail=f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'}: applying {target}")
     asyncio.create_task(do_apply(p, c, kind, target))
     save_phones()
