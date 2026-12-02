@@ -176,6 +176,35 @@ class Cucm:
                                       inactive=find_text(e, "inactiveLoadInformation"))
         return out
 
+    def sql_rows(self, sql):
+        """executeSQLQuery -> list of {column: value} dicts."""
+        root = self.axl("executeSQLQuery", f"<sql>{esc(sql)}</sql>")
+        rows = []
+        for e in root.iter():
+            if lname(e.tag) == "row":
+                rows.append({lname(c.tag).lower(): (c.text or "").strip() for c in e})
+        return rows
+
+    def loads_in_use(self):
+        """{ 'Cisco 8851': {'sip88xx.14-1-1-...', ...} } - every load assigned to a phone or set as a model default."""
+        out = {}
+        q1 = ("select distinct tm.name as model, d.loadinformation as load from device d "
+              "inner join typemodel tm on tm.enum = d.tkmodel "
+              "where d.loadinformation is not null and d.loadinformation <> ''")
+        q2 = ("select tm.name as model, d.loadinformation as load, d.inactiveloadinformation as inactive "
+              "from defaults d inner join typemodel tm on tm.enum = d.tkmodel")
+        for r in self.sql_rows(q1):
+            if r.get("load"):
+                out.setdefault(r["model"], set()).add(r["load"])
+        try:
+            for r in self.sql_rows(q2):
+                for k in ("load", "inactive"):
+                    if r.get(k):
+                        out.setdefault(r["model"], set()).add(r[k])
+        except AxlError:
+            pass
+        return out
+
     # ---- RIS ----
     def ris(self, names):
         """names: ['SEPAABB..'] -> {name: {status, ip, load}}"""

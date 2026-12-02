@@ -183,9 +183,15 @@ async def get_loads(model: str):
         caches["dd"] = (now, dd)
     if "tftp" not in caches or now - caches["tftp"][0] > 120:
         caches["tftp"] = (now, await asyncio.to_thread(c.tftp_loads))
+    if "inuse" not in caches or now - caches["inuse"][0] > 120:
+        try:
+            inuse = await asyncio.to_thread(axl_call, c.loads_in_use)
+        except Exception:
+            inuse = {}
+        caches["inuse"] = (now, inuse)
     m = MODELS[model]
     default = caches["dd"][1].get(m["product"], {}).get("load", "")
-    found = set()
+    found = set(caches["inuse"][1].get(m["product"], set()))
     for n in caches["tftp"][1]:
         if re.search(m["fam"], n, re.I):
             found.add(n)

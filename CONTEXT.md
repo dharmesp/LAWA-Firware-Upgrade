@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.19)
+## Current state (v1.0.20)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.20** Firmware dropdown sources extended: AXL executeSQLQuery on device (+typemodel) for every load already assigned to phones of that model, and defaults table (load + inactive load), plus TFTP cache list and Settings extra loads. No AXL call lists ALL installed loads (researched). Idea not built: SSH `file list tftp *.loads` with OS-admin account (needs paramiko).
 - **v1.0.19** Firmware display split: phone web page gives ACTIVE version only (new phonepage.py: DeviceInformationX XML + HTML labels by priority, load-name and MPP fallbacks, diagnostics + "show details" via /api/phones/{mac}/web-raw); CUCM (RIS) gives active + inactive load, printed in a separate "CUCM" block (cucm_load, cucm_inactive). RIS merge: a phone listed on several nodes keeps the Registered entry (fixes false "UnRegistered"). Web diag after 3 failed reads. NOTE for devs: the editing tool collapses double backslashes in commands - build regexes with chr(92) or write files with the Write tool.
 - **v1.0.18** User: stuck on "looking up IP in CUCM" - RIS failures were swallowed. Now: RIS errors shown in the row (IP cell + progress line), "CUCM has no record yet" vs "status X" distinguished, Refresh IP dialog has "Show raw CUCM answer" (GET /api/phones/{mac}/ris-raw). RIS SOAPAction changed to the documented `http://schemas.cisco.com/ast/soap/action/#RisPort#SelectCmDevice` (old "selectCmDevice" suspected cause - UNCONFIRMED). Also verified page JS with VS Code node --check.
 - **v1.0.17** User reported IP fetched but not shown on page. Changes: IP now taken from RIS whatever the status (was Registered only); RIS load now read from `ActiveLoadID` (was wrong tag `LoadID` => cucm_load always empty, would break stage-1 detection); per-row try/catch in render so one error cannot hide a row; Refresh IP dialog shows RIS status, IP, ping, web. Root cause of the display issue NOT confirmed - ask user for Refresh IP dialog text + browser console (F12) errors if it persists. Tools tip: VS Code Code.exe with ELECTRON_RUN_AS_NODE=1 works as node for `--check`.
