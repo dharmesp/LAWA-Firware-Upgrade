@@ -24,7 +24,8 @@ BASE = Path(__file__).parent
 SETTINGS_F = BASE / "settings.json"
 PHONES_F = BASE / "phones.json"
 STEP_TIMEOUT = 25 * 60
-TICK = 4
+TICK = 2          # ping + phone web checks (local, cheap)
+RIS_EVERY = 5     # CUCM RIS allows ~15 requests/min, stay well under
 
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
@@ -354,6 +355,34 @@ async def retry(mac: str):
     return p
 
 
+_last_manual = {"t": 0.0}
+
+
+@app.post("/api/phones/{mac}/refresh")
+async def refresh(mac: str):
+    """Ask CUCM (RIS) right now for this phone's registration/IP."""
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    wait = 2.0 - (time.time() - _last_manual["t"])
+    if wait > 0:
+        await asyncio.sleep(wait)          # protect RIS rate limit
+    _last_manual["t"] = time.time()
+    try:
+        ris = await asyncio.to_thread(cucm().ris, [p["name"]])
+    except AxlError as e:
+        raise HTTPException(502, f"CUCM RIS error: {e}")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(502, f"Could not reach CUCM: {e}")
+    r = ris.get(p["name"])
+    await observe(p, ris)
+    evaluate(p)
+    save_phones()
+    return dict(found=bool(r), status=r["status"] if r else "", ip=r["ip"] if r else "", ping=p["ping"], web=p["web"])
+
+
 @app.post("/api/phones/{mac}/cancel")
 async def cancel(mac: str, cucm_too: bool = False):
     """Stop managing a phone. A reset/flash already in progress on the phone itself cannot be recalled."""
@@ -414,15 +443,26 @@ async def observe(p, ris):
         p["reg"] = r["status"]
         p["cucm_load"] = r["load"] or p["cucm_load"]
         if r["ip"] and r["status"] == "Registered":
+            if p["ip"] != r["ip"]:
+                log(p, f"IP {r['ip']} reported by CUCM" + (f" (was {p['ip']})" if p["ip"] else ""))
+                p["ip_at"] = time.time()
             p["ip"] = r["ip"]
     if not p["ip"]:          # IP is unknown until CUCM reports it at registration
         p["ping"] = p["web"] = False
         return
+    was = p["ping"]
     p["ping"] = await ping(p["ip"])
+    if p["ping"] != was and p["state"] != "upgrading":
+        log(p, "Ping replies" if p["ping"] else "Ping lost")
+    p["checked"] = time.time()
     if p["ping"]:
         w = await asyncio.to_thread(phone_web, p["ip"])
+        if bool(w) != p["web"]:
+            log(p, "Phone web page reachable" if w else "Phone web page not reachable")
         p["web"] = bool(w)
         if w:
+            if not p["active"]:
+                log(p, f"Firmware read from phone: {w['active']}" + (f" (inactive {w['inactive']})" if w["inactive"] else ""))
             p["active"], p["inactive"] = w["active"] or p["active"], w["inactive"]
     else:
         p["web"] = False
@@ -473,19 +513,23 @@ def evaluate(p):
 
 
 async def monitor():
+    ris, ris_t = {}, 0.0
     while True:
         try:
-            live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "upgrading", "error")
-                    and p["state"] != "adding"]
+            live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "upgrading", "error")]
             if live and settings["host"]:
-                try:
-                    ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live if not p.get("removed")])
-                except Exception as e:
-                    ris = {}
-                    for p in live:
-                        if p["state"] == "upgrading" and not p.get("ris_warned"):
-                            p["ris_warned"] = True
-                            log(p, f"RIS poll failed: {e}")
+                if time.time() - ris_t >= RIS_EVERY:
+                    ris_t = time.time()
+                    try:
+                        ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live])
+                        for p in live:
+                            p["ris_at"] = ris_t
+                    except Exception as e:
+                        ris = {}
+                        for p in live:
+                            if p["state"] == "upgrading" and not p.get("ris_warned"):
+                                p["ris_warned"] = True
+                                log(p, f"RIS poll failed: {e}")
                 await asyncio.gather(*(observe(p, ris) for p in live))
                 for p in live:
                     evaluate(p)

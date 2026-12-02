@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.14)
+## Current state (v1.0.15)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.15** Live feel: local ping+web checks every 2s (TICK), RIS every 5s (RIS_EVERY; CUCM RIS limit ~15 req/min), spinners while looking up IP / reading phone web page, yellow flash when IP or firmware changes, "checked Ns ago", pulsing live dot, log events when IP/web/firmware first seen. New "Refresh IP" button in the IP cell -> POST /api/phones/{mac}/refresh (immediate RIS query; toast or "No IP from CUCM yet" dialog).
 - **v1.0.14** No browser-level alert/confirm anywhere: all action buttons (Add, Submit, Submit all, Retry, Cancel, Remove, Dismiss, Save settings) use in-page dialogs for confirmations/errors and toasts for success; global handler shows a dialog for unexpected errors. Helpers: dialog(), toast(), act() in index.html.
 - **v1.0.13** Built-in defaults from the user's CUCM add-phone screenshots: Device Pool LAX_PHONES_01_DP, Common Phone Profile CP-8851-BG-EMR, 8851 button template "8851 SIP 1 Ln 9 SD", Location Hub_None, SIP Standard SIP Profile, Owner Anonymous. Blank saved values fall back to these (fill_defaults in app.py).
 - **v1.0.12** More mandatory CUCM fields as Settings: Owner (Anonymous default, or User + Owner User ID -> `ownerUserName`), SIP Profile * and Device Security Profile * (per model) now shown prefilled with defaults (Standard SIP Profile; "Cisco <model> - Standard SIP Non-Secure Profile"), Location prefilled Hub_None, button template per model prefilled. UNVERIFIED: Anonymous owner is sent by omitting ownerUserName; if CUCM still demands an owner, adjust.
