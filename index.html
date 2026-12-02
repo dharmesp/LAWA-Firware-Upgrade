@@ -1,53 +1,70 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Phone Upgrade</title>
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--bd:#d9dde3;--tx:#1d2330;--mut:#6b7280;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--pri:#1d4ed8}
-*{box-sizing:border-box}body{margin:0;font:14px system-ui,Segoe UI,sans-serif;background:var(--bg);color:var(--tx)}
-header{background:#111827;color:#fff;padding:10px 20px;display:flex;gap:24px;align-items:center}
-header h1{font-size:16px;margin:0}header a{color:#cbd5e1;cursor:pointer;padding:4px 2px}header a.on{color:#fff;border-bottom:2px solid #60a5fa}
-main{padding:16px 20px}.card{background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:14px}
-input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:#fff}
-button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;cursor:pointer}
-button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5;cursor:default}
+:root{--bg:#f3f5f9;--card:#fff;--bd:#e2e6ee;--bd2:#eef1f6;--tx:#1b2433;--mut:#6b7587;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--pri:#2563eb;--pri2:#1d4ed8;--soft:#f7f9fc}
+*{box-sizing:border-box}html,body{overflow-x:hidden}
+body{margin:0;font:13px/1.4 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:#fff;border-bottom:1px solid var(--bd);padding:0 16px;height:46px;display:flex;gap:18px;align-items:center;position:sticky;top:0;z-index:20}
+header h1{font-size:15px;margin:0;font-weight:700;letter-spacing:-.2px}header h1::before{content:"";display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--pri);margin-right:8px}
+header a{color:var(--mut);cursor:pointer;padding:6px 12px;border-radius:7px;font-weight:600;font-size:12.5px}header a:hover{background:var(--soft)}header a.on{color:var(--pri);background:#eaf1ff}
+main{padding:12px 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.card h3{font-size:13px;margin:0 0 8px}
+input,select,textarea{font:inherit;font-size:12.5px;padding:5px 8px;border:1px solid var(--bd);border-radius:7px;background:#fff;color:var(--tx);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);box-shadow:0 0 0 3px #2563eb22}
+select:disabled,input:disabled{background:var(--soft);color:#9aa3b2}
+button{font:inherit;font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:7px;border:1px solid var(--bd);background:#fff;color:var(--tx);cursor:pointer;transition:background .12s}
+button:hover{background:var(--soft)}button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button.p:hover{background:var(--pri2)}button:disabled{opacity:.5;cursor:default}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse;background:var(--card);table-layout:fixed;}.tw{overflow:visible}html,body{overflow-x:hidden}table td,table th{font-size:12px;padding:6px}td button{padding:3px 8px;font-size:12px}td select{font-size:12px;padding:4px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
-th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:var(--mut);font-size:12px}
-.b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff;background:#6b7280}
-.b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.bad{background:var(--bad)}.b.pri{background:var(--pri)}
-.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#cbd5e1;margin-right:4px}.dot.on{background:var(--ok)}
-.chips{display:flex;gap:3px;margin-bottom:4px}.chip{font-size:11px;padding:1px 6px;border-radius:4px;background:#e5e7eb;color:#6b7280}.chip.done{background:#bbf7d0;color:#166534}.chip.cur{background:#bfdbfe;color:#1e3a8a;font-weight:600}
-.f{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;max-width:760px;align-items:center}.f input,.f textarea{width:100%}
-.err{color:var(--bad);font-size:12px}.hid{display:none}pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:#f3f4f6;padding:6px;border-radius:4px;max-height:160px;overflow:auto}
-td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:anywhere;word-break:break-word}.age{display:block;min-height:15px;color:var(--mut)}.ipw{min-height:18px}.detail{min-height:20px}.act{min-height:36px}tbody tr{height:112px}thead th{height:auto;padding:8px}
-.ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:50}
-.dlg{background:#fff;border-radius:10px;width:440px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
-.dlg h3{margin:0;padding:14px 18px;background:#111827;color:#fff;font-size:15px}.dlg .bd{padding:18px;line-height:1.5}
-.dlg .ft{padding:12px 18px;background:#f3f4f6;display:flex;gap:8px;justify-content:flex-end}
-.vs{display:flex;align-items:center;gap:10px;font-size:18px;margin:6px 0 12px}.vs span{padding:2px 10px;border-radius:6px;background:#e5e7eb}.vs span.n{background:#bbf7d0;color:#166534}
-.spin{display:inline-block;width:16px;height:16px;border:3px solid #cbd5e1;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+.mut,td small{color:var(--mut);font-size:11.5px}
+.tw{background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+thead th{position:sticky;top:46px;background:var(--soft);font-size:10.5px;letter-spacing:.5px;color:var(--mut);text-transform:uppercase;font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd)}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--bd2);vertical-align:top;overflow-wrap:anywhere;font-size:12.5px}
+tbody tr:last-child td{border-bottom:none}tbody tr:hover{background:#fcfdff}
+td input,td select{width:100%;display:block;margin-bottom:4px;padding:4px 6px;font-size:12px}
+td button{padding:3px 9px;font-size:12px}
+.b{display:inline-block;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:#475569;background:#e8ecf3}
+.b.ok{background:#dcfce7;color:#166534}.b.warn{background:#fef3c7;color:#92400e}.b.bad{background:#fee2e2;color:#991b1b}.b.pri{background:#dbeafe;color:#1e40af}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#cbd5e1;margin-right:4px}.dot.on{background:#22c55e}
+.chips{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:3px}.chip{font-size:10.5px;font-weight:600;padding:1px 7px;border-radius:999px;background:#eceff5;color:#7b8598}
+.chip.done{background:#dcfce7;color:#166534}.chip.cur{background:#dbeafe;color:#1e40af}
+.f{display:grid;grid-template-columns:210px 1fr;gap:8px 12px;max-width:780px;align-items:center}.f input,.f textarea{width:100%}
+.err{color:var(--bad);font-size:11.5px}.hid{display:none}
+pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:var(--soft);border:1px solid var(--bd2);padding:6px;border-radius:6px;max-height:150px;overflow:auto}
+details summary{cursor:pointer;font-size:11.5px}
+.age{display:block;min-height:14px}.ipw{min-height:16px;font-size:11.5px}.detail{min-height:16px;font-size:12px}
+.ip{font-family:Consolas,"Cascadia Mono",monospace;font-weight:600;color:var(--pri);text-decoration:none}.ip:hover{text-decoration:underline}
+.rip{padding:1px 7px!important;font-size:11px!important;margin:3px 0!important;color:var(--mut)}
+.sbtns{display:flex;gap:5px;margin:2px 0 4px;flex-wrap:wrap}.sst{min-height:16px;font-size:11.5px;color:var(--mut)}.lock{color:#98a2b3}.okt{color:var(--ok);font-weight:700}
+.ov{position:fixed;inset:0;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;z-index:50}
+.dlg{background:#fff;border-radius:12px;width:430px;max-width:92vw;box-shadow:0 24px 60px rgba(15,23,42,.3);overflow:hidden}
+.dlg h3{margin:0;padding:14px 18px 0;font-size:15px}.dlg .bd{padding:10px 18px 16px;line-height:1.5}
+.dlg .ft{padding:10px 18px;background:var(--soft);border-top:1px solid var(--bd2);display:flex;gap:8px;justify-content:flex-end}
+.vs{display:flex;align-items:center;gap:10px;font-size:17px;margin:6px 0 10px}.vs span{padding:2px 10px;border-radius:7px;background:#e8ecf3}.vs span.n{background:#dcfce7;color:#166534}
+.spin{display:inline-block;width:15px;height:15px;border:3px solid #dbe2ee;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+.sp{display:inline-block;width:10px;height:10px;border:2px solid #dbe2ee;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:5px}
 #toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
-.toast{background:#111827;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.3);font-size:13px;max-width:360px;border-left:4px solid #60a5fa}.toast.ok{border-color:#22c55e}.toast.bad{border-color:#ef4444}
+.toast{background:#1b2433;color:#fff;padding:9px 13px;border-radius:9px;box-shadow:0 8px 24px rgba(15,23,42,.3);font-size:12.5px;max-width:360px;border-left:4px solid #60a5fa}.toast.ok{border-color:#22c55e}.toast.bad{border-color:#ef4444}
 @keyframes fl{from{background:#fde68a}to{background:transparent}}.flash{animation:fl 1.6s ease-out}
-.sp{display:inline-block;width:11px;height:11px;border:2px solid #cbd5e1;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
-@keyframes pu{0%,100%{opacity:1}50%{opacity:.3}}#conn.live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pu 1.4s infinite}
-.sbtns{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap}.sst{min-height:34px;font-size:12px}.lock{color:var(--mut)}.okt{color:var(--ok);font-weight:600}</style></head><body>
+@keyframes pu{0%,100%{opacity:1}50%{opacity:.3}}#conn.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pu 1.4s infinite}
+</style></head><body>
 <header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="d">
- <div class="card">
+ <div class="card" style="padding:10px 12px">
   <div class="bar">
-   <input id="mac" placeholder="MAC (AABB.CCDD.EEFF)" size="22">
+   <input id="mac" placeholder="MAC  AABB.CCDD.EEFF" size="20">
    <select id="model"></select>
-      <button class="p" id="add">Add phone</button>
+   <button class="p" id="add">Add phone</button>
    <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
    <span id="addmsg" class="err"></span>
+   <span style="margin-left:auto;display:flex;gap:6px;align-items:center"><span class="mut">All ready phones:</span><button onclick="runAll(1)">Run Stage 1</button><button onclick="runAll(2)">Run Stage 2</button></span>
   </div>
-  <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" rows="4" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 7841"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
-  <div class="mut" style="margin-top:6px">Phone is added to CUCM with line 1 assigned and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
+  <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
  </div>
- <div class="bar" style="margin-bottom:8px"><button class="p" onclick="runAll(1)">Stage 1: upgrade all ready</button><button class="p" onclick="runAll(2)">Stage 2: migrate all ready</button><span class="mut">Phones are monitored in parallel (CUCM RIS + ping + phone web page every 4s).</span></div>
  <div class="tw"><table><colgroup><col style="width:8%"><col style="width:11%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:17%"><col style="width:19%"><col style="width:8%"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
- <p id="empty" class="mut">No phones yet.</p>
+ <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
 <section id="s" class="hid">
  <div class="card"><h3 style="margin-top:0">CUCM connection</h3><div class="f">
@@ -119,7 +136,7 @@ function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
-<td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><small class=mut>Phone version (web)</small><br><span class=actv></span><span class=actw></span></div><div style="margin-top:6px"><small class=mut>CUCM</small><br><small class=cuc></small></div></td>
+<td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div></td>
 <td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td class=btns style="white-space:nowrap"></td>`;
@@ -151,7 +168,7 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
  setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
- setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'active: <b>'+esc(p.cucm_load||'-')+'</b><br>inactive: '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
+ setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'CUCM active <b>'+esc(p.cucm_load||'-')+'</b><br>inactive '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
  const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
  const b=q('.btns');const busy=p.state=='upgrading'||p.state=='adding';
@@ -167,22 +184,22 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  const can1=st=='ready',can2=st=='stage2_ready';
  q('.t1').disabled=!can1;q('.t2').disabled=!can2||!p.mpp_capable;
  const btn=(box,key,items)=>{const b=q(box);if(b.dataset.k!==key){b.dataset.k=key;b.replaceChildren();for(const [t,f,c] of items){const x=document.createElement('button');x.textContent=t;if(c)x.className=c;x.onclick=f;b.append(x)}}};
- btn('.s1btns','1'+can1,can1?[['Upgrade to this firmware',()=>runStage(p,1),'p'],['Skip Stage 1',()=>skipStage1(p),'']]:[]);
+ btn('.s1btns','1'+can1,can1?[['Upgrade',()=>runStage(p,1),'p'],['Skip',()=>skipStage1(p),'']]:[]);
  btn('.s2btns','2'+can2+p.mpp_capable,can2&&p.mpp_capable?[['Migrate to MPP',()=>runStage(p,2),'p']]:[]);
  const cur=(p.active||p.cucm_load||'').toLowerCase(),want=(S.t1||'').toLowerCase();
  let h1='';
  if(s1=='done')h1='<span class=okt>Done</span> - now on '+esc(p.active||p.cucm_load||S.t1);
  else if(s1=='skipped')h1='<span class=okt>Skipped</span> - phone stays on its current firmware';
  else if(run1)h1='<span class=sp></span>Upgrading to '+esc(p.plan[0][1])+' - '+esc(p.detail);
- else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip Stage 1</b>':'Pick a firmware and click Upgrade, or Skip Stage 1';
+ else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip</b>':'Pick a firmware, then Upgrade or Skip';
  else if(['adding','waiting_reg'].includes(st))h1='<span class=lock>Waits until the phone registers</span>';
  setH(q('.s1st'),h1);
  let h2='';
  if(!p.mpp_capable)h2='<span class=lock>No MPP firmware - model not supported by Webex Calling</span>';
  else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
  else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
- else if(can2)h2='Phone is back with its new version. Pick the MPP firmware and click Migrate.';
- else if(!['cancelled','error','done'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped and the phone is back online</span>';
+ else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
+ else if(!['cancelled','error','done'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2)}
 function setH(n,h){if(n._h!==h){n._h=h;n.innerHTML=h}}
 function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
