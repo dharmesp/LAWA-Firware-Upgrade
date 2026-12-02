@@ -58,6 +58,12 @@ td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:a
   <label>TFTP server (blank = publisher)</label><input id="s_tftp">
   <label>Load server for phones (optional)</label><input id="s_load_server" placeholder="blank = leave default">
  </div></div>
+ <div class="card"><h3 style="margin-top:0">CUCM SSH login (optional, separate from AXL)</h3>
+  <div class="mut" style="margin-bottom:8px">Uses the CUCM <b>OS Administrator</b> account to run <code>file list tftp *.loads</code> and list every installed firmware file for the dropdowns. Leave the user blank to disable.</div><div class="f">
+  <label>SSH host</label><input id="s_ssh_host" placeholder="blank = same as CUCM publisher">
+  <label>SSH username</label><input id="s_ssh_user" placeholder="OS administrator user">
+  <label>SSH password</label><input id="s_ssh_password" type="password" placeholder="password">
+ </div><div class="bar" style="margin-top:8px"><button onclick="testSsh()">Save &amp; test SSH</button><span id="sshmsg" class="mut"></span></div></div>
  <div class="card"><h3 style="margin-top:0">Phone defaults (used when adding a phone)</h3>
   <div class="mut" style="margin-bottom:8px">Required fields CUCM asks for. The phone is added with line 1 (DN + partition below) and the description "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div><div class="f">
   <label>Device Pool *</label><input id="s_devicePoolName" list="dl_pool">
@@ -75,7 +81,6 @@ td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:a
  <div class="card"><h3 style="margin-top:0">Firmware</h3><div class="f">
   <label>Preferred MPP load per model</label><div id="mppbox"></div>
   <label>Extra load names<br><span class="mut">one per line, optional "7841=loadname"</span></label><textarea id="s_extra_loads" rows="3"></textarea>
-  <label>All loads on TFTP (optional)<br><span class="mut">CUCM OS Administrator login (SSH) lists every installed firmware file</span></label><div><input id="s_ssh_user" placeholder="OS admin user" style="width:160px"> <input id="s_ssh_password" type="password" placeholder="password" style="width:160px"></div>
   <label>Delete from CUCM after MPP</label><label><input type="checkbox" id="s_auto_delete" style="width:auto"> yes</label>
  </div>
  <p class="mut">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</p></div>
@@ -88,7 +93,7 @@ td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:a
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
 function tab(t){for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
-const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_user','line_dn','line_partition','extra_loads'];
+const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads'];
 async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
  el('s_ssh_password').placeholder=settings.has_ssh_password?'(saved)':'password';el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
@@ -101,6 +106,7 @@ async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');
 async function saveSettings(){const b={password:el('s_password').value,ssh_password:el('s_ssh_password').value,auto_delete:el('s_auto_delete').checked,assign_line:el('s_assign_line').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
 for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.security_profiles[m]=el('sec_'+m).value.trim()}
  for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
+async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
 el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
@@ -112,16 +118,16 @@ function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
 <td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><small class=mut>Phone version (web)</small><br><span class=actv></span><span class=actw></span></div><div style="margin-top:6px"><small class=mut>CUCM</small><br><small class=cuc></small></div></td>
-<td class=tg><small class=mut>Stage 1 - CUCM firmware</small><select class=t1></select><small class="mut s2l">Stage 2 - MPP firmware</small><select class=t2></select><small class=tgmsg></small></td>
+<td class=tg><small class=mut>Stage 1 - CUCM firmware</small><select class=t1></select><small class="mut s2l">Stage 2 - MPP firmware</small><select class=t2></select><small class=hint style="display:block;color:#1d4ed8"></small><small class=tgmsg></small></td>
 <td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td class=btns style="white-space:nowrap"></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
- t1.onchange=()=>sel[p.mac].t1=t1.value;t2.onchange=()=>sel[p.mac].t2=t2.value;
+ t1.onchange=()=>{sel[p.mac].t1=t1.value;refreshRow(p.mac)};t2.onchange=()=>{sel[p.mac].t2=t2.value;refreshRow(p.mac)};
  if(!p.mpp_capable){t2.classList.add('hid');tr.querySelector('.s2l').classList.add('hid');tr.querySelector('.tgmsg').textContent='No MPP / not supported by Webex Calling'}
  fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
  getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||'';
-  fill(t1,L.stage1,sel[p.mac].t1,L.stage1.length?'-- choose CUCM firmware --':'-- none found (see Settings) --');
+  fill(t1,L.stage1,sel[p.mac].t1,'Skip Stage 1 (already on correct firmware)');
   fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- no MPP firmware found (see Settings) --');
   sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;
   if(L.err||L.note)tr.querySelector('.tgmsg').textContent='Load list: '+(L.err||L.note)});
@@ -141,6 +147,8 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
  setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'active: <b>'+esc(p.cucm_load||'-')+'</b><br>inactive: '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
+{const cur=(p.active||p.cucm_load||'').toLowerCase(),want=((sel[p.mac]||{}).t1||'').toLowerCase();
+  q('.hint').textContent=!['ready','waiting_reg'].includes(p.state)?'':!want?'Stage 1 will be skipped':(cur&&(cur==want||cur.includes(want)))?'Phone is already on this firmware - Stage 1 will be skipped':''}
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
  const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
  const b=q('.btns');const can=p.state=='ready'||p.state=='waiting_reg'||p.state=='done';const busy=p.state=='upgrading'||p.state=='adding';
@@ -157,7 +165,8 @@ function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and 
 async function submit(mac){return act(()=>api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])}),'Submitted '+mac,'Cannot submit '+mac)}
 async function submitAll(){const m=Object.keys(rows).filter(x=>phoneState[x]=='ready');if(!m.length){dialog('Submit all','No phones are ready yet. A phone is ready once it has registered with CUCM.',[['OK',closeDlg,'p']]);return}for(const x of m)await submit(x)}
 let phoneState={};
-function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}
+let lastList=[];function refreshRow(mac){const pp=lastList.find(x=>x.mac==mac);if(pp)upd(pp)}
+function render(list){lastList=list;const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}
  for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;el('toasts').append(t);setTimeout(()=>t.remove(),4000)}
 async function act(fn,okMsg,failTitle){try{const r=await fn();if(okMsg)toast(okMsg,'ok');return r}catch(e){dialog(failTitle||'Action failed','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}}

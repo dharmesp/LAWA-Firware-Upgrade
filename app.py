@@ -32,7 +32,7 @@ DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
     devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
     button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
-    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", ssh_user="", ssh_password="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
+    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", ssh_host="", ssh_user="", ssh_password="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
 
@@ -145,7 +145,7 @@ async def test_settings():
         out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
     if settings.get("ssh_user"):
         try:
-            names = await asyncio.to_thread(sshloads.list_tftp_loads, c.host, settings["ssh_user"], settings["ssh_password"])
+            names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
             out["ssh"] = f"OK - {len(names)} firmware loads found on TFTP"
         except Exception as e:
             out["ssh"] = f"FAILED: {e}"
@@ -173,6 +173,22 @@ async def cucm_options():
     out["errors"] = errs
     caches["opts"] = (time.time(), out)
     return out
+
+
+def ssh_host():
+    return (settings.get("ssh_host") or settings.get("host") or "").strip()
+
+
+@app.post("/api/settings/test-ssh")
+async def test_ssh():
+    if not settings.get("ssh_user") or not ssh_host():
+        return dict(ok=False, message="Enter an SSH username (and host, or set the CUCM publisher first).")
+    caches.pop("ssh", None)
+    try:
+        names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
+        return dict(ok=True, message=f"OK - {len(names)} firmware loads found on TFTP")
+    except Exception as e:
+        return dict(ok=False, message=str(e))
 
 
 @app.get("/api/models")
@@ -208,7 +224,7 @@ async def get_loads(model: str):
     if settings.get("ssh_user"):
         if "ssh" not in caches or now - caches["ssh"][0] > 300:
             try:
-                caches["ssh"] = (now, await asyncio.to_thread(sshloads.list_tftp_loads, c.host, settings["ssh_user"], settings["ssh_password"]), "")
+                caches["ssh"] = (now, await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"]), "")
             except Exception as e:
                 caches["ssh"] = (now, [], str(e))
         ssh_note = caches["ssh"][2]
@@ -302,7 +318,7 @@ async def submit(mac: str, body: SubmitIn):
             raise HTTPException(400, "This model has no MPP / Webex Calling support")
         plan.append(("mpp", body.t2.strip()))
     if not plan:
-        raise HTTPException(400, "Pick at least one firmware")
+        raise HTTPException(400, "Choose a Stage 2 (MPP) firmware, or a Stage 1 firmware - both cannot be skipped")
     p.update(t1=body.t1.strip(), t2=body.t2.strip(), plan=plan, step=0, error="")
     log(p, f"Submitted plan: {' -> '.join(t for _, t in plan)}")
     start_step(p)
