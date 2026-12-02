@@ -98,7 +98,7 @@ label.chk{display:flex;gap:6px;align-items:center;color:var(--tx)!important;font
 .tr{display:flex;gap:8px;padding:4px 0;font-size:12.5px;border-bottom:1px solid var(--bd2)}.tr:last-child{border:none}.tr b{width:150px;color:var(--mut);font-weight:600}.tr.ok span::before{content:"\2714  ";color:var(--ok)}.tr.bad span::before{content:"\2716  ";color:var(--bad)}
 @media(max-width:900px){#s{grid-template-columns:1fr}.f2,.f4{grid-template-columns:110px 1fr}}
 
-.wm{text-align:center;color:var(--mut);font-size:11.5px;padding:6px 0 14px;letter-spacing:.3px}.wm b{color:var(--tx);font-weight:600}
+.wm{position:fixed;right:14px;bottom:8px;z-index:20;color:var(--mut);font-size:11px;letter-spacing:.3px;opacity:.8;pointer-events:none;background:var(--card);border:1px solid var(--bd2);border-radius:999px;padding:3px 12px}.wm b{color:var(--tx);font-weight:600}main{padding-bottom:40px}
 #who{display:flex;align-items:center;gap:7px}#who .av,.urow .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-size:10.5px;font-weight:700;display:grid;place-items:center}
 #who .nm{font-weight:600;font-size:12px}#who .rl{font-size:10px;padding:0 7px;border-radius:999px;background:var(--soft);border:1px solid var(--bd2);color:var(--mut);text-transform:uppercase;letter-spacing:.4px;font-weight:700}
 .urow{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd2)}.urow:last-child{border:none}.urow .grow{flex:1}.urow select{width:auto}
@@ -132,7 +132,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 #login .go{width:100%;margin-top:20px;padding:12px;border:none;border-radius:11px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;background:linear-gradient(90deg,#2563eb,#0891b2);box-shadow:0 10px 26px rgba(37,99,235,.45);transition:.15s}
 #login .go:hover{transform:translateY(-1px);filter:brightness(1.1)}#login .go:disabled{opacity:.6;cursor:wait}
 #login .lerr{min-height:18px;color:#fca5a5;font-size:12.5px;margin-top:10px}
-#login .foot{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-size:11.5px;color:#7184ad;letter-spacing:.4px}#login .foot b{color:#b5c6ea;font-weight:600}
+#login .foot{position:fixed;right:16px;bottom:12px;text-align:right;font-size:11.5px;color:#7184ad;letter-spacing:.4px}#login .foot b{color:#b5c6ea;font-weight:600}
 @media(max-width:860px){#login .wrap{grid-template-columns:1fr;gap:20px}#login .hero h1{font-size:30px}#login .demo{display:none}}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
@@ -150,7 +150,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   </div>
  </div>
  <form class="lcard" id="lcard" onsubmit="doLogin();return false">
-  <h2 id="lt">Sign in</h2><div class="sub" id="ls">Use your local account to continue.</div>
+  <h2 id="lt">Sign in</h2><div class="sub" id="ls">Sign in with the account your administrator gave you.</div>
   <input type="hidden" id="lmode">
   <label for="lu">Username</label><div class="fld"><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your username"></div>
   <label for="lp">Password</label><div class="fld"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="password"><button type="button" class="eye" onclick="togglePw()" id="eye">Show</button></div>
@@ -249,7 +249,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 <script>
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
-const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin(false);if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
+const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
 function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads'];
 async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
@@ -285,16 +285,16 @@ async function addUser(){try{users=await api('/api/users',{method:'POST',body:JS
 async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponent(users[i].username),{method:'PUT',body:JSON.stringify({role:r})});toast('Role updated','ok')}catch(e){toast(e.message,'bad')}renderUsers();renderGlance()}
 function userPw(i){const n=users[i].username;dialog('Set password for '+n,'<input id="np" class="secret" placeholder="New password (min 8)" autocomplete="off" style="width:100%">',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
 function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
-function showLogin(setup){el('login').classList.remove('hid');document.body.classList.add('locked');el('lsetup').classList.toggle('hid',!setup);el('lt').textContent=setup?'Create the administrator':'Sign in';el('ls').textContent=setup?'First start - this account will be the administrator.':'Use your local account to continue.';el('lb').textContent=setup?'Create account & sign in':'Sign in';el('lmode').value=setup?'1':'';el('lerr').textContent='';el('lp').autocomplete=setup?'new-password':'current-password';setTimeout(()=>el('lu').focus(),60)}
+function showLogin(){const setup=false;el('login').classList.remove('hid');document.body.classList.add('locked');el('lsetup').classList.toggle('hid',!setup);el('lt').textContent=setup?'Create the administrator':'Sign in';el('ls').textContent=setup?'First start - this account will be the administrator.':'Sign in with the account your administrator gave you.';el('lb').textContent=setup?'Create account & sign in':'Sign in';el('lmode').value=setup?'1':'';el('lerr').textContent='';el('lp').autocomplete=setup?'new-password':'current-password';setTimeout(()=>el('lu').focus(),60)}
 function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'password';el('lp2').type=p.type;el('eye').textContent=h?'Hide':'Show'}
-async function doLogin(){const setup=el('lmode').value=='1',e=el('lerr');e.textContent='';
+async function doLogin(){const setup=false,e=el('lerr');e.textContent='';
  if(setup&&el('lp').value!=el('lp2').value){e.textContent='Passwords do not match';return}
  el('lb').disabled=true;try{await api(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';el('lp2').value='';await boot()}}
  catch(x){e.textContent=x.message;const c=el('lcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}finally{el('lb').disabled=false}}
 async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}location.reload()}
 function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="logout()">Sign out</button>';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
-async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin(r.setup);return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
+async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
 function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
 function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}

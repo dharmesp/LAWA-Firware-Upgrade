@@ -49,8 +49,14 @@ def check_password_rules(pw):
         raise ValueError("Password must be at least 8 characters")
 
 
-def needs_setup():
-    return not users
+def bootstrap():
+    """No self-registration: if there are no users yet, create the built-in admin with a random
+    password and return it (printed once in the console). Otherwise return None."""
+    if users:
+        return None
+    pw = secrets.token_urlsafe(9)
+    create("admin", pw, "admin")
+    return pw
 
 
 def create(name, password, role="user"):

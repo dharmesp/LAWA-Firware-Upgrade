@@ -73,21 +73,7 @@ def _set_cookie(resp, tok):
 @app.get("/api/auth/me")
 def auth_me(request: Request):
     me = auth.session_user(request.cookies.get(COOKIE))
-    return {"user": me, "setup": auth.needs_setup()}
-
-
-@app.post("/api/auth/setup")
-def auth_setup(body: dict):
-    if not auth.needs_setup():
-        raise HTTPException(403, "Setup already completed")
-    try:
-        auth.create(body.get("username"), body.get("password"), "admin")
-        tok = auth.login(body.get("username"), body.get("password"))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-    r = JSONResponse({"ok": True})
-    _set_cookie(r, tok)
-    return r
+    return {"user": me}
 
 
 @app.post("/api/auth/login")
@@ -902,6 +888,10 @@ async def shutdown():
 @app.on_event("startup")
 async def startup():
     auth.load()
+    pw = auth.bootstrap()
+    if pw:
+        bar = "=" * 60
+        print("\n" + bar + "\n  First start - built-in administrator created\n  Username: admin\n  Password: " + pw + "\n  (shown once; change it in Settings > Users. Delete users.json to reset.)\n" + bar + "\n", flush=True)
     load_state()
     asyncio.create_task(monitor())
 
