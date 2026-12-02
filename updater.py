@@ -34,7 +34,8 @@ def check():
     try:
         rem = remote_version()
     except Exception as e:
-        return dict(current=cur, error=f"Cannot reach GitHub: {e}")
+        hint = " (repo is private or missing - it must be public for in-app updates)" if "404" in str(e) else ""
+        return dict(current=cur, error=f"Cannot reach GitHub: {e}{hint}")
     return dict(current=cur, latest=rem, update_available=_vt(rem) > _vt(cur))
 
 
