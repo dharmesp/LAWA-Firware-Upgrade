@@ -48,8 +48,14 @@ def fetch(ip):
 LOADNAME_IN = re.compile(r"((?:sip|sccp|cmterm|term)\w*[._][\w.\-]*\d[\w.\-]*)", re.I)
 
 
+ROOTFS = re.compile(r"^(?:root@)?rootfs(\w+\.[\w.\-]+)$", re.I)
+
+
 def clean(value):
-    """'root@sip88xx.14-2-1-0201-40' -> 'sip88xx.14-2-1-0201-40' (keep just the load name when one is inside)."""
+    """'root@sip88xx.x' -> 'sip88xx.x'; 'rootfs88xx.x' -> 'sip88xx.x' (the phone reports its root filesystem name)."""
+    r = ROOTFS.match((value or "").strip())
+    if r:
+        return "sip" + r.group(1)
     m = LOADNAME_IN.search(value or "")
     return m.group(1) if m else (value or "").strip()
 

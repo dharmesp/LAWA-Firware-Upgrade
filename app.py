@@ -425,6 +425,18 @@ async def stage1_skip(mac: str):
     return p
 
 
+@app.post("/api/phones/{mac}/stage1/reopen")
+async def stage1_reopen(mac: str):
+    """Go back from 'Stage 2 ready' to Stage 1 (pick a different firmware, or upgrade after all)."""
+    p = get_phone(mac)
+    if p["state"] != "stage2_ready":
+        raise HTTPException(409, "Stage 1 can only be re-opened while Stage 2 has not started")
+    p.update(state="ready", s1="pending", detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
+    log(p, "Stage 1 re-opened by user")
+    save_phones()
+    return p
+
+
 @app.post("/api/phones/{mac}/stage2")
 async def stage2(mac: str, body: StageIn):
     p = get_phone(mac)
