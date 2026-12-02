@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.9)
+## Current state (v1.0.10)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -25,7 +25,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - AXL calls serialized by a lock with throttle back-off. Step timeout 25 min.
 
 ### Decisions
-- Template = name of an existing CUCM phone; device pool/CSS/location/common phone profile/SIP profile copied, lines never copied. Settings fields are fallbacks. Button template and security profile derived from model (`Standard 7841 SIP`, `Cisco 7841 - Standard SIP Non-Secure Profile`).
+- Phone is added from explicit Settings fields (no template phone): Device Pool, Common Phone Profile, per-model button template (user example: "8851 SIP 1 Ln 9 SD"), optional Location/CSS/SIP/security profile. Security profile defaults to "Cisco <model> - Standard SIP Non-Secure Profile".
 - Webex Calling MPP only for **7841 (needs HW V04+), 8851, 8832**. 8831 explicitly unsupported by Webex Calling; 79xx/69xx treated as no-MPP (7965/6921 status unconfirmed). Source: https://help.webex.com/en-us/article/qkwt4j/Supported-devices-for-Webex-Calling
 - AXL has no "list installed loads": dropdown = device default + `ConfigFileCacheList.txt` on TFTP + "Extra load names" setting; typing a name is allowed.
 - Updates via zip download (no git needed on user machines); repo must be public. Bump `VERSION` to publish an update.
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.10** Replaced template-phone cloning with explicit mandatory fields in Settings (Device Pool*, Common Phone Profile*, per-model Phone Button Template*, optional Location/CSS/SIP/security profile) with pick-lists loaded from CUCM (`/api/cucm/options`). Description is now "temp phone for upgrade - <MAC>". Location defaults to Hub_None, SIP profile to Standard SIP Profile.
 - **v1.0.9** Test release only (version bump) to verify the in-app update on a remote PC running 1.0.8.
 - **v1.0.8** Ctrl+C fix: SSE streams end on shutdown, `--timeout-graceful-shutdown 3`, run.bat uses `<nul` (no "Terminate batch job" prompt) and only pauses on error. Update restart uses the real request port. Version lookup now uses GitHub API first (raw CDN served stale versions to Python). Verified on a scratch copy: apply + automatic restart back online in ~7s, no manual restart.
 - **v1.0.7** Update flow now uses an in-page modal window (Software Update dialog: checking, update available v-old to v-new with Later/Update now, progress, restart, errors) instead of browser alert/confirm; auto-prompts on page load when an update exists.

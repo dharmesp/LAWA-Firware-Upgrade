@@ -28,7 +28,7 @@ TICK = 4
 
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
-    template_phone="", devicePoolName="", commonPhoneConfigName="", locationName="",
+    devicePoolName="", commonPhoneConfigName="", locationName="", button_templates={}, security_profiles={},
     callingSearchSpaceName="", sipProfileName="", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
@@ -122,13 +122,29 @@ async def test_settings():
         out["ris"] = "OK"
     except Exception as e:
         out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
-    t = settings["template_phone"].strip()
-    if t:
+    for key, label in (("devicePoolName", "Device pool"), ("commonPhoneConfigName", "Common phone profile")):
+        if not settings[key].strip():
+            out[label] = "NOT SET (required to add phones)"
+    return out
+
+
+@app.get("/api/cucm/options")
+async def cucm_options():
+    """Pick-lists for the Settings page, read from CUCM (cached 2 min)."""
+    if "opts" in caches and time.time() - caches["opts"][0] < 120:
+        return caches["opts"][1]
+    c = cucm()
+    calls = dict(devicePools="listDevicePool", commonPhoneProfiles="listCommonPhoneConfig",
+                 buttonTemplates="listPhoneButtonTemplate", securityProfiles="listPhoneSecurityProfile",
+                 sipProfiles="listSipProfile", locations="listLocation", css="listCss")
+    out, errs = {}, {}
+    for k, m in calls.items():
         try:
-            await asyncio.to_thread(axl_call, c.get_phone, t)
-            out["template"] = f"OK - phone '{t}' found"
+            out[k] = await asyncio.to_thread(axl_call, c.list_names, m)
         except Exception as e:
-            out["template"] = f"FAILED: {e}"
+            out[k], errs[k] = [], str(e)[:120]
+    out["errors"] = errs
+    caches["opts"] = (time.time(), out)
     return out
 
 

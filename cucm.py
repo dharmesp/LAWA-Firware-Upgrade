@@ -90,51 +90,51 @@ class Cucm:
             raise
 
     def add_phone(self, mac, model, settings):
+        """Add a bare phone (no lines) using the mandatory fields from Settings."""
         m = MODELS[model]
         name = "SEP" + mac
-        t = {}
-        tmpl = (settings.get("template_phone") or "").strip()
-        if tmpl:
-            root = self.get_phone(tmpl)
-            for f in ("callingSearchSpaceName", "devicePoolName", "commonDeviceConfigName",
-                      "commonPhoneConfigName", "locationName"):
-                v = find_text(root, f)
-                if v:
-                    t[f] = v
-            if m["proto"] == "SIP":
-                v = find_text(root, "sipProfileName")
-                if v:
-                    t["sipProfileName"] = v
-        for f in ("devicePoolName", "commonPhoneConfigName", "locationName", "callingSearchSpaceName"):
-            if not t.get(f) and settings.get(f):
-                t[f] = settings[f]
-        if m["proto"] == "SIP" and not t.get("sipProfileName"):
-            t["sipProfileName"] = settings.get("sipProfileName") or "Standard SIP Profile"
-        if not t.get("devicePoolName"):
-            t["devicePoolName"] = "Default"
-
-        def opt(tag):
-            return f"<{tag}>{esc(t[tag])}</{tag}>" if t.get(tag) else ""
-
+        pool = (settings.get("devicePoolName") or "").strip()
+        cpp = (settings.get("commonPhoneConfigName") or "").strip()
+        if not pool or not cpp:
+            raise AxlError("Settings: Device Pool and Common Phone Profile are required")
+        btn = ((settings.get("button_templates") or {}).get(model) or m["tmpl"]).strip()
+        sec = ((settings.get("security_profiles") or {}).get(model) or m["sec"]).strip()
+        loc = (settings.get("locationName") or "").strip() or "Hub_None"
+        css = (settings.get("callingSearchSpaceName") or "").strip()
+        sip = (settings.get("sipProfileName") or "").strip() or "Standard SIP Profile"
         xml = (
             "<phone>"
-            f"<name>{name}</name><description>PhoneUpgrade app {mac}</description>"
+            f"<name>{name}</name><description>temp phone for upgrade - {mac}</description>"
             f"<product>{esc(m['product'])}</product><model>{esc(m['product'])}</model>"
             f"<class>Phone</class><protocol>{m['proto']}</protocol><protocolSide>User</protocolSide>"
-            f"{opt('callingSearchSpaceName')}{opt('devicePoolName')}{opt('commonDeviceConfigName')}"
-            f"{opt('commonPhoneConfigName')}{opt('locationName')}"
+            + (f"<callingSearchSpaceName>{esc(css)}</callingSearchSpaceName>" if css else "")
+            + f"<devicePoolName>{esc(pool)}</devicePoolName>"
+            f"<commonPhoneConfigName>{esc(cpp)}</commonPhoneConfigName>"
+            f"<locationName>{esc(loc)}</locationName>"
             "<useTrustedRelayPoint>Default</useTrustedRelayPoint>"
             "<builtInBridgeStatus>Default</builtInBridgeStatus>"
             "<packetCaptureMode>None</packetCaptureMode>"
             "<certificateOperation>No Pending Operation</certificateOperation>"
             "<deviceMobilityMode>Default</deviceMobilityMode>"
-            f"<phoneTemplateName>{esc(m['tmpl'])}</phoneTemplateName>"
-            f"<securityProfileName>{esc(m['sec'])}</securityProfileName>"
-            f"{opt('sipProfileName')}"
-            "<vendorConfig><webAccess>0</webAccess></vendorConfig>"
+            f"<phoneTemplateName>{esc(btn)}</phoneTemplateName>"
+            f"<securityProfileName>{esc(sec)}</securityProfileName>"
+            + (f"<sipProfileName>{esc(sip)}</sipProfileName>" if m["proto"] == "SIP" else "")
+            + "<vendorConfig><webAccess>0</webAccess></vendorConfig>"
             "</phone>"
         )
         self.axl("addPhone", xml)
+
+    def list_names(self, method, extra_tags=""):
+        """Names from a list* AXL call (device pools, profiles, button templates...)."""
+        root = self.axl(method, f"<searchCriteria><name>%</name></searchCriteria><returnedTags><name/>{extra_tags}</returnedTags>")
+        out = []
+        for e in root.iter():
+            if lname(e.tag) in ("devicePool", "commonPhoneConfig", "phoneButtonTemplate", "phoneSecurityProfile",
+                                "sipProfile", "location", "css"):
+                n = find_text(e, "name")
+                if n:
+                    out.append(n)
+        return sorted(set(out), key=str.lower)
 
     def set_load(self, name, load, load_server=""):
         vc = f"<vendorConfig><loadServer>{esc(load_server)}</loadServer></vendorConfig>" if load_server else ""
