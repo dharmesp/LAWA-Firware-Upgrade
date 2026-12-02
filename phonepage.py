@@ -45,7 +45,20 @@ def fetch(ip):
     return "", "", "; ".join(diag[-4:])
 
 
+LOADNAME_IN = re.compile(r"((?:sip|sccp|cmterm|term)\w*[._][\w.\-]*\d[\w.\-]*)", re.I)
+
+
+def clean(value):
+    """'root@sip88xx.14-2-1-0201-40' -> 'sip88xx.14-2-1-0201-40' (keep just the load name when one is inside)."""
+    m = LOADNAME_IN.search(value or "")
+    return m.group(1) if m else (value or "").strip()
+
+
 def parse(text):
+    return clean(_parse(text))
+
+
+def _parse(text):
     """Active firmware string from a phone page ('' if not found)."""
     found = {}
     for tag, val in TAG_RE.findall(text):             # XML flavour (DeviceInformationX)

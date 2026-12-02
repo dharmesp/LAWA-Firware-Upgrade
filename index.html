@@ -18,7 +18,7 @@ th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:
 .chips{display:flex;gap:3px;margin-bottom:4px}.chip{font-size:11px;padding:1px 6px;border-radius:4px;background:#e5e7eb;color:#6b7280}.chip.done{background:#bbf7d0;color:#166534}.chip.cur{background:#bfdbfe;color:#1e3a8a;font-weight:600}
 .f{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;max-width:760px;align-items:center}.f input,.f textarea{width:100%}
 .err{color:var(--bad);font-size:12px}.hid{display:none}pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:#f3f4f6;padding:6px;border-radius:4px;max-height:160px;overflow:auto}
-td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:anywhere;word-break:break-word}.age{display:block;min-height:15px;color:var(--mut)}.ipw{min-height:18px}.detail{min-height:20px}.act{min-height:36px}tr{height:118px}
+td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:anywhere;word-break:break-word}.age{display:block;min-height:15px;color:var(--mut)}.ipw{min-height:18px}.detail{min-height:20px}.act{min-height:36px}tbody tr{height:112px}thead th{height:auto;padding:8px}
 .ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:50}
 .dlg{background:#fff;border-radius:10px;width:440px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
 .dlg h3{margin:0;padding:14px 18px;background:#111827;color:#fff;font-size:15px}.dlg .bd{padding:18px;line-height:1.5}
@@ -127,8 +127,8 @@ function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=
  if(!p.mpp_capable){t2.classList.add('hid');tr.querySelector('.s2l').classList.add('hid');tr.querySelector('.tgmsg').textContent='No MPP / not supported by Webex Calling'}
  fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
  getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||'';
-  fill(t1,L.stage1,sel[p.mac].t1,'Skip Stage 1 (already on correct firmware)');
-  fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- no MPP firmware found (see Settings) --');
+  fill(t1,L.stage1,sel[p.mac].t1,'Skip Stage 1 (already correct)');
+  fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- none found --');
   sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;
   if(L.err||L.note)tr.querySelector('.tgmsg').textContent='Load list: '+(L.err||L.note)});
  return tr}
