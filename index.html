@@ -10,7 +10,7 @@ input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bd);bo
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;cursor:pointer}
 button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5;cursor:default}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse;background:var(--card)}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+table{width:100%;border-collapse:collapse;background:var(--card);table-layout:fixed;min-width:1180px}.tw{overflow-x:auto}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:var(--mut);font-size:12px}
 .b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff;background:#6b7280}
 .b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.bad{background:var(--bad)}.b.pri{background:var(--pri)}
@@ -18,7 +18,7 @@ th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:
 .chips{display:flex;gap:3px;margin-bottom:4px}.chip{font-size:11px;padding:1px 6px;border-radius:4px;background:#e5e7eb;color:#6b7280}.chip.done{background:#bbf7d0;color:#166534}.chip.cur{background:#bfdbfe;color:#1e3a8a;font-weight:600}
 .f{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;max-width:760px;align-items:center}.f input,.f textarea{width:100%}
 .err{color:var(--bad);font-size:12px}.hid{display:none}pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:#f3f4f6;padding:6px;border-radius:4px;max-height:160px;overflow:auto}
-td input{width:230px;margin-bottom:3px;display:block}
+td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:anywhere;word-break:break-word}.age{display:block;min-height:15px;color:var(--mut)}.ipw{min-height:18px}.detail{min-height:20px}.act{min-height:36px}tr{height:118px}
 .ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:50}
 .dlg{background:#fff;border-radius:10px;width:440px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
 .dlg h3{margin:0;padding:14px 18px;background:#111827;color:#fff;font-size:15px}.dlg .bd{padding:18px;line-height:1.5}
@@ -46,7 +46,7 @@ td input{width:230px;margin-bottom:3px;display:block}
   <div class="mut" style="margin-top:6px">Phone is added to CUCM with line 1 assigned and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
  </div>
  <div class="bar" style="margin-bottom:8px"><button class="p" onclick="submitAll()">Submit all ready</button><span class="mut">Phones are monitored in parallel (CUCM RIS + ping + phone web page every 4s).</span></div>
- <table><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware (active / inactive)</th><th>Target firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table>
+ <div class="tw"><table><colgroup><col style="width:130px"><col style="width:190px"><col style="width:120px"><col style="width:240px"><col style="width:290px"><col style="width:auto"><col style="width:150px"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Target firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut">No phones yet.</p>
 </section>
 <section id="s" class="hid">
@@ -75,6 +75,7 @@ td input{width:230px;margin-bottom:3px;display:block}
  <div class="card"><h3 style="margin-top:0">Firmware</h3><div class="f">
   <label>Preferred MPP load per model</label><div id="mppbox"></div>
   <label>Extra load names<br><span class="mut">one per line, optional "7841=loadname"</span></label><textarea id="s_extra_loads" rows="3"></textarea>
+  <label>All loads on TFTP (optional)<br><span class="mut">CUCM OS Administrator login (SSH) lists every installed firmware file</span></label><div><input id="s_ssh_user" placeholder="OS admin user" style="width:160px"> <input id="s_ssh_password" type="password" placeholder="password" style="width:160px"></div>
   <label>Delete from CUCM after MPP</label><label><input type="checkbox" id="s_auto_delete" style="width:auto"> yes</label>
  </div>
  <p class="mut">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</p></div>
@@ -83,20 +84,21 @@ td input{width:230px;margin-bottom:3px;display:block}
 </section>
 </main>
 <script>
+(()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
 function tab(t){for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
-const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','line_dn','line_partition','extra_loads'];
+const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_user','line_dn','line_partition','extra_loads'];
 async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
- el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
- for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).innerHTML='';for(const m in models){const i=document.createElement('input');i.id=pre+m;i.style.width='85%';i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
- loadOptions(false);el('mppbox').innerHTML='';for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');l.style.marginBottom='4px';l.append(m+' ',i);el('mppbox').append(l)}}
+ el('s_ssh_password').placeholder=settings.has_ssh_password?'(saved)':'password';el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
+ for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).replaceChildren();for(const m in models){const i=document.createElement('input');i.id=pre+m;i.style.width='85%';i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
+ loadOptions(false);el('mppbox').replaceChildren();for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');l.style.marginBottom='4px';l.append(m+' ',i);el('mppbox').append(l)}}
 async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');m.textContent='loading...';try{const o=await api('/api/cucm/options');
  dl('dl_pool',o.devicePools);dl('dl_pt',o.partitions||[]);dl('dl_cpp',o.commonPhoneProfiles);dl('dl_loc',o.locations);dl('dl_css',o.css);dl('dl_sip',o.sipProfiles);
  for(const k in models){dl('dl_bt_'+k,o.buttonTemplates.filter(x=>x.includes(k)));dl('dl_sec_'+k,o.securityProfiles.filter(x=>x.includes(k)))}
  const e=Object.entries(o.errors||{});m.textContent=e.length?'some lists failed: '+e.map(x=>x[0]+' ('+x[1]+')').join('; '):'loaded '+o.devicePools.length+' device pools';}catch(e){m.textContent=e.message}}
-async function saveSettings(){const b={password:el('s_password').value,auto_delete:el('s_auto_delete').checked,assign_line:el('s_assign_line').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
+async function saveSettings(){const b={password:el('s_password').value,ssh_password:el('s_ssh_password').value,auto_delete:el('s_auto_delete').checked,assign_line:el('s_assign_line').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
 for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.security_profiles[m]=el('sec_'+m).value.trim()}
  for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
@@ -106,18 +108,24 @@ for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el(
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
+function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
+ for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
 <td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><small class=mut>Phone version (web)</small><br><span class=actv></span><span class=actw></span></div><div style="margin-top:6px"><small class=mut>CUCM</small><br><small class=cuc></small></div></td>
-<td class=tg><input class=t1 placeholder="Stage 1: CUCM firmware" list=""><input class=t2 placeholder="Stage 2: MPP firmware"><small class=tgmsg></small></td>
+<td class=tg><small class=mut>Stage 1 - CUCM firmware</small><select class=t1></select><small class="mut s2l">Stage 2 - MPP firmware</small><select class=t2></select><small class=tgmsg></small></td>
 <td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td class=btns style="white-space:nowrap"></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
- t1.oninput=()=>sel[p.mac].t1=t1.value;t2.oninput=()=>sel[p.mac].t2=t2.value;
- t1.setAttribute('list','dl1_'+p.model);t2.setAttribute('list','dl2_'+p.model);
- if(!p.mpp_capable){t2.classList.add('hid');tr.querySelector('.tgmsg').textContent='No MPP / not supported by Webex Calling'}
- getLoads(p.model).then(L=>{dl('dl1_'+p.model,L.stage1);dl('dl2_'+p.model,L.mpp);if(!sel[p.mac].t1)t1.value=sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)t2.value=sel[p.mac].t2=L.mpp_default||'';if(L.err)tr.querySelector('.tgmsg').textContent='Load list: '+L.err});
- t1.value=sel[p.mac].t1;t2.value=sel[p.mac].t2;return tr}
+ t1.onchange=()=>sel[p.mac].t1=t1.value;t2.onchange=()=>sel[p.mac].t2=t2.value;
+ if(!p.mpp_capable){t2.classList.add('hid');tr.querySelector('.s2l').classList.add('hid');tr.querySelector('.tgmsg').textContent='No MPP / not supported by Webex Calling'}
+ fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
+ getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||'';
+  fill(t1,L.stage1,sel[p.mac].t1,L.stage1.length?'-- choose CUCM firmware --':'-- none found (see Settings) --');
+  fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- no MPP firmware found (see Settings) --');
+  sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;
+  if(L.err||L.note)tr.querySelector('.tgmsg').textContent='Load list: '+(L.err||L.note)});
+ return tr}
 const STAGES=['Added','Registered','Stage 1','MPP','Done'];
 function chips(p){const hasMpp=p.plan.some(x=>x[0]=='mpp'),hasS1=p.plan.some(x=>x[0]=='stage1');let cur=0;
  if(p.state=='adding')cur=0;else if(p.state=='waiting_reg')cur=1;else if(p.state=='ready')cur=2;else if(p.state=='upgrading')cur=p.plan[p.step]&&p.plan[p.step][0]=='mpp'?3:2;else if(p.state=='done')cur=5;
@@ -134,9 +142,9 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
  setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'active: <b>'+esc(p.cucm_load||'-')+'</b><br>inactive: '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
- const pre=q('pre'),open=q('details').open;pre.textContent=p.log.join('\n');
+ const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
  const b=q('.btns');const can=p.state=='ready'||p.state=='waiting_reg'||p.state=='done';const busy=p.state=='upgrading'||p.state=='adding';
- const key=p.state+p.error;if(b.dataset.k!=key){b.dataset.k=key;b.innerHTML='';
+ const key=p.state+p.error;if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(p.state=='ready'||p.state=='waiting_reg')add('Submit',()=>submit(p.mac),'p');
   if(['adding','waiting_reg','ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');

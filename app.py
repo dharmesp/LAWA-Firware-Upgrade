@@ -18,6 +18,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 import updater
+import sshloads
 from cucm import MODELS, AxlError, Cucm, phone_web, phone_web_text
 
 BASE = Path(__file__).parent
@@ -31,7 +32,7 @@ DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
     devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
     button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
-    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
+    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", ssh_user="", ssh_password="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
 
@@ -107,6 +108,7 @@ class SettingsIn(BaseModel):
 def get_settings():
     s = dict(settings)
     s["has_password"] = bool(s.pop("password"))
+    s["has_ssh_password"] = bool(s.pop("ssh_password", ""))
     return s
 
 
@@ -114,10 +116,14 @@ def get_settings():
 def put_settings(body: dict):
     global settings
     pw = body.pop("password", "")
+    spw = body.pop("ssh_password", "")
     body.pop("has_password", None)
+    body.pop("has_ssh_password", None)
     new = {**settings, **{k: v for k, v in body.items() if k in DEFAULT_SETTINGS}}
     if pw:
         new["password"] = pw
+    if spw:
+        new["ssh_password"] = spw
     settings = fill_defaults(new)
     SETTINGS_F.write_text(json.dumps(settings, indent=1))
     caches.clear()
@@ -137,6 +143,12 @@ async def test_settings():
         out["ris"] = "OK"
     except Exception as e:
         out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
+    if settings.get("ssh_user"):
+        try:
+            names = await asyncio.to_thread(sshloads.list_tftp_loads, c.host, settings["ssh_user"], settings["ssh_password"])
+            out["ssh"] = f"OK - {len(names)} firmware loads found on TFTP"
+        except Exception as e:
+            out["ssh"] = f"FAILED: {e}"
     for key, label in (("devicePoolName", "Device pool"), ("commonPhoneConfigName", "Common phone profile")):
         if not settings[key].strip():
             out[label] = "NOT SET (required to add phones)"
@@ -192,6 +204,17 @@ async def get_loads(model: str):
     m = MODELS[model]
     default = caches["dd"][1].get(m["product"], {}).get("load", "")
     found = set(caches["inuse"][1].get(m["product"], set()))
+    ssh_note = ""
+    if settings.get("ssh_user"):
+        if "ssh" not in caches or now - caches["ssh"][0] > 300:
+            try:
+                caches["ssh"] = (now, await asyncio.to_thread(sshloads.list_tftp_loads, c.host, settings["ssh_user"], settings["ssh_password"]), "")
+            except Exception as e:
+                caches["ssh"] = (now, [], str(e))
+        ssh_note = caches["ssh"][2]
+        for n in caches["ssh"][1]:
+            if re.search(m["fam"], n, re.I):
+                found.add(n)
     for n in caches["tftp"][1]:
         if re.search(m["fam"], n, re.I):
             found.add(n)
@@ -207,7 +230,7 @@ async def get_loads(model: str):
     names = sorted(found, reverse=True)
     return dict(default=default, mpp_default=settings["mpp_loads"].get(model, ""),
                 stage1=[n for n in names if "mpp" not in n.lower()],
-                mpp=[n for n in names if "mpp" in n.lower()], can_mpp=m["mpp"])
+                mpp=[n for n in names if "mpp" in n.lower()], can_mpp=m["mpp"], note=ssh_note)
 
 
 # ---------------- phones ----------------
