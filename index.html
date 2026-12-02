@@ -43,7 +43,7 @@ td input{width:230px;margin-bottom:3px;display:block}
    <span id="addmsg" class="err"></span>
   </div>
   <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" rows="4" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 7841"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
-  <div class="mut" style="margin-top:6px">Phone is added to CUCM with no lines and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
+  <div class="mut" style="margin-top:6px">Phone is added to CUCM with line 1 assigned and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
  </div>
  <div class="bar" style="margin-bottom:8px"><button class="p" onclick="submitAll()">Submit all ready</button><span class="mut">Phones are monitored in parallel (CUCM RIS + ping + phone web page every 4s).</span></div>
  <table><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware (active / inactive)</th><th>Target firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table>
@@ -59,10 +59,13 @@ td input{width:230px;margin-bottom:3px;display:block}
   <label>Load server for phones (optional)</label><input id="s_load_server" placeholder="blank = leave default">
  </div></div>
  <div class="card"><h3 style="margin-top:0">Phone defaults (used when adding a phone)</h3>
-  <div class="mut" style="margin-bottom:8px">Required fields CUCM asks for. The phone is added with no lines and the description "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div><div class="f">
+  <div class="mut" style="margin-bottom:8px">Required fields CUCM asks for. The phone is added with line 1 (DN + partition below) and the description "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div><div class="f">
   <label>Device Pool *</label><input id="s_devicePoolName" list="dl_pool">
   <label>Common Phone Profile *</label><input id="s_commonPhoneConfigName" list="dl_cpp">
   <label>Phone button template *<br><span class="mut">per model</span></label><div id="btnbox"></div>
+  <label>Line 1 (needed to register)</label><div><label><input type="checkbox" id="s_assign_line" style="width:auto"> assign a line</label></div>
+  <label>Line 1 DN *</label><input id="s_line_dn" placeholder="e.g. 8184426593">
+  <label>Line 1 Route Partition</label><input id="s_line_partition" list="dl_pt" placeholder="e.g. VNY_Phones_PT">
   <label>Owner</label><div><select id="s_owner_type" onchange="el('s_owner_user').classList.toggle('hid',this.value!='User')"><option>Anonymous</option><option>User</option></select> <input id="s_owner_user" class="hid" placeholder="Owner User ID" style="width:200px"></div>
   <label>Location</label><input id="s_locationName" list="dl_loc" placeholder="blank = Hub_None">
   <label>Calling search space</label><input id="s_callingSearchSpaceName" list="dl_css" placeholder="blank = None">
@@ -83,17 +86,17 @@ td input{width:230px;margin-bottom:3px;display:block}
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
 function tab(t){for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
-const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','extra_loads'];
-async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;
+const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','line_dn','line_partition','extra_loads'];
+async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
  el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
  for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).innerHTML='';for(const m in models){const i=document.createElement('input');i.id=pre+m;i.style.width='85%';i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
  loadOptions(false);el('mppbox').innerHTML='';for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');l.style.marginBottom='4px';l.append(m+' ',i);el('mppbox').append(l)}}
 async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');m.textContent='loading...';try{const o=await api('/api/cucm/options');
- dl('dl_pool',o.devicePools);dl('dl_cpp',o.commonPhoneProfiles);dl('dl_loc',o.locations);dl('dl_css',o.css);dl('dl_sip',o.sipProfiles);
+ dl('dl_pool',o.devicePools);dl('dl_pt',o.partitions||[]);dl('dl_cpp',o.commonPhoneProfiles);dl('dl_loc',o.locations);dl('dl_css',o.css);dl('dl_sip',o.sipProfiles);
  for(const k in models){dl('dl_bt_'+k,o.buttonTemplates.filter(x=>x.includes(k)));dl('dl_sec_'+k,o.securityProfiles.filter(x=>x.includes(k)))}
  const e=Object.entries(o.errors||{});m.textContent=e.length?'some lists failed: '+e.map(x=>x[0]+' ('+x[1]+')').join('; '):'loaded '+o.devicePools.length+' device pools';}catch(e){m.textContent=e.message}}
-async function saveSettings(){const b={password:el('s_password').value,auto_delete:el('s_auto_delete').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
+async function saveSettings(){const b={password:el('s_password').value,auto_delete:el('s_auto_delete').checked,assign_line:el('s_assign_line').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
 for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.security_profiles[m]=el('sec_'+m).value.trim()}
  for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}

@@ -90,7 +90,7 @@ class Cucm:
             raise
 
     def add_phone(self, mac, model, settings):
-        """Add a bare phone (no lines) using the mandatory fields from Settings."""
+        """Add a phone with line 1 (DN + partition from Settings) and the mandatory fields."""
         m = MODELS[model]
         name = "SEP" + mac
         pool = (settings.get("devicePoolName") or "").strip()
@@ -108,6 +108,14 @@ class Cucm:
             if not ou:
                 raise AxlError("Settings: Owner is set to User but no Owner User ID given")
             owner = f"<ownerUserName>{esc(ou)}</ownerUserName>"   # Anonymous = element omitted
+        line = ""
+        if settings.get("assign_line", True):
+            dn = (settings.get("line_dn") or "").strip()
+            pt = (settings.get("line_partition") or "").strip()
+            if not dn:
+                raise AxlError("Settings: Line 1 directory number is required (phones do not register without a DN)")
+            line = ("<lines><line><index>1</index><label>" + esc(dn) + "</label><dirn><pattern>" + esc(dn) + "</pattern>"
+                    + (f"<routePartitionName>{esc(pt)}</routePartitionName>" if pt else "") + "</dirn></line></lines>")
         xml = (
             "<phone>"
             f"<name>{name}</name><description>temp phone for upgrade - {mac}</description>"
@@ -125,7 +133,7 @@ class Cucm:
             f"<phoneTemplateName>{esc(btn)}</phoneTemplateName>"
             f"<securityProfileName>{esc(sec)}</securityProfileName>"
             + (f"<sipProfileName>{esc(sip)}</sipProfileName>" if m["proto"] == "SIP" else "")
-            + "<vendorConfig><webAccess>0</webAccess></vendorConfig>"
+            + line + "<vendorConfig><webAccess>0</webAccess></vendorConfig>"
             "</phone>"
         )
         self.axl("addPhone", xml)
@@ -136,7 +144,7 @@ class Cucm:
         out = []
         for e in root.iter():
             if lname(e.tag) in ("devicePool", "commonPhoneConfig", "phoneButtonTemplate", "phoneSecurityProfile",
-                                "sipProfile", "location", "css"):
+                                "sipProfile", "location", "css", "routePartition"):
                 n = find_text(e, "name")
                 if n:
                     out.append(n)

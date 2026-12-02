@@ -31,7 +31,7 @@ DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
     devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
     button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
-    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", auto_delete=True,
+    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
 
@@ -151,7 +151,7 @@ async def cucm_options():
     c = cucm()
     calls = dict(devicePools="listDevicePool", commonPhoneProfiles="listCommonPhoneConfig",
                  buttonTemplates="listPhoneButtonTemplate", securityProfiles="listPhoneSecurityProfile",
-                 sipProfiles="listSipProfile", locations="listLocation", css="listCss")
+                 sipProfiles="listSipProfile", partitions="listRoutePartition", locations="listLocation", css="listCss")
     out, errs = {}, {}
     for k, m in calls.items():
         try:
@@ -246,7 +246,7 @@ async def add_phone(body: AddIn):
 async def do_add(p, c):
     try:
         await asyncio.to_thread(axl_call, c.add_phone, p["mac"], p["model"], settings)
-        log(p, "Added to CUCM (no lines, web access enabled)")
+        log(p, "Added to CUCM (line 1 assigned, web access enabled)")
         if p["state"] != "cancelled":
             p["state"], p["detail"] = "waiting_reg", "Waiting for phone to register..."
     except Exception as e:
