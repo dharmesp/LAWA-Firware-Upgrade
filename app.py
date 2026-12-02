@@ -28,8 +28,9 @@ TICK = 4
 
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
-    devicePoolName="", commonPhoneConfigName="", locationName="", button_templates={}, security_profiles={},
-    callingSearchSpaceName="", sipProfileName="", owner_type="Anonymous", owner_user="", auto_delete=True,
+    devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
+    button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
+    callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
 
@@ -42,10 +43,23 @@ version = 0
 shutting_down = False
 
 
+def fill_defaults(s):
+    """Blank values fall back to the built-in defaults (taken from the CUCM add-phone screen)."""
+    for k, v in DEFAULT_SETTINGS.items():
+        if isinstance(v, str) and v and not str(s.get(k, "")).strip():
+            s[k] = v
+    bt = dict(s.get("button_templates") or {})
+    for m, v in DEFAULT_SETTINGS["button_templates"].items():
+        if not str(bt.get(m, "")).strip():
+            bt[m] = v
+    s["button_templates"] = bt
+    return s
+
+
 def load_state():
     global settings, phones
     if SETTINGS_F.exists():
-        settings = {**DEFAULT_SETTINGS, **json.loads(SETTINGS_F.read_text())}
+        settings = fill_defaults({**DEFAULT_SETTINGS, **json.loads(SETTINGS_F.read_text())})
     if PHONES_F.exists():
         phones = json.loads(PHONES_F.read_text())
         for p in phones.values():
@@ -103,7 +117,7 @@ def put_settings(body: dict):
     new = {**settings, **{k: v for k, v in body.items() if k in DEFAULT_SETTINGS}}
     if pw:
         new["password"] = pw
-    settings = new
+    settings = fill_defaults(new)
     SETTINGS_F.write_text(json.dumps(settings, indent=1))
     caches.clear()
     return {"ok": True}
