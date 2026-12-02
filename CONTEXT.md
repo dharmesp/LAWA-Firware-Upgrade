@@ -1,0 +1,48 @@
+# Project context & change log (LAWA Firmware Upgrade)
+
+Living file: update it at the end of every work session. Newest entries go at the top of the Change log.
+
+## Goal
+Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
+
+## Current state (v1.0.0)
+Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
+
+| File | Role |
+|---|---|
+| `app.py` | FastAPI backend, per-phone state machine, monitor loop (every 4s), SSE stream `/api/stream`, settings, update endpoints |
+| `cucm.py` | Raw-SOAP AXL (`addPhone`, `updatePhone`, `doDeviceReset`, `removePhone`, `listDeviceDefaults`, `getPhone`), RIS `selectCmDevice`, TFTP port 6970 probe, phone web scraping (`/DeviceInformation`), model table `MODELS` |
+| `updater.py` | Self-update: compares `VERSION` with GitHub raw, downloads repo zip, overwrites code (keeps `settings.json`, `phones.json`, `.venv`), restarts |
+| `index.html` | Single-page UI: Dashboard + Settings, header update button |
+| `run.bat` | Creates `.venv`, installs `requirements.txt`, starts on 127.0.0.1:8080 |
+| `settings.json`, `phones.json` | Runtime data, gitignored (password stored in plain text locally) |
+
+### Flow / state machine (`state` field)
+`adding` -> `waiting_reg` -> `ready` (user picks Stage 1 + MPP load, Submit) -> `upgrading` (phase `apply` = AXL set load + hard reset; phase `verify` = watch ping/web/RIS) -> next step -> `done`; `error` with Retry.
+- User supplies only **MAC + model**. Phone IP comes from RIS once Registered; ping/web only start then; IP follows DHCP changes on re-registration.
+- Stage 1 done = RIS Registered with LoadID == target (or web active load matches after 90s). MPP done = web active load matches / contains "MPP" after phone went down, or fallback after 6 min.
+- After MPP: `removePhone` unless phone pre-existed in CUCM (never auto-deleted).
+- AXL calls serialized by a lock with throttle back-off. Step timeout 25 min.
+
+### Decisions
+- Template = name of an existing CUCM phone; device pool/CSS/location/common phone profile/SIP profile copied, lines never copied. Settings fields are fallbacks. Button template and security profile derived from model (`Standard 7841 SIP`, `Cisco 7841 - Standard SIP Non-Secure Profile`).
+- Webex Calling MPP only for **7841 (needs HW V04+), 8851, 8832**. 8831 explicitly unsupported by Webex Calling; 79xx/69xx treated as no-MPP (7965/6921 status unconfirmed). Source: https://help.webex.com/en-us/article/qkwt4j/Supported-devices-for-Webex-Calling
+- AXL has no "list installed loads": dropdown = device default + `ConfigFileCacheList.txt` on TFTP + "Extra load names" setting; typing a name is allowed.
+- Updates via zip download (no git needed on user machines); repo must be public. Bump `VERSION` to publish an update.
+- Never use `taskkill /IM python.exe` (killed unrelated processes risk; blocked by permissions).
+
+## Unverified / risks (check on first real run)
+- `addPhone` element order and `vendorConfig` `webAccess`=0; `vendorConfig` `loadServer` for the load server.
+- AXL user needs role "Standard RealtimeAndTraceCollection" for RIS.
+- Load-name regexes for 79xx/69xx families are guesses.
+- MPP migration may need Cisco per-device migration code; not handled.
+- MPP phones may not expose version on web without login.
+- Update restart helper (`updater.restart`) untested end to end.
+
+## Backlog / ideas
+- Show CUCM device-defaults and TFTP loads status in Settings test.
+- Per-phone "reset only" button; CSV import/export of results.
+- Optional app login if hosted beyond the laptop.
+
+## Change log
+- **2026-12-02 v1.0.0** Initial build: AXL/RIS/ping/web monitoring, dashboard, settings, MPP stage. IP made CUCM-sourced (not user-entered). Added GitHub self-update (`updater.py`, header button), README, `.gitignore`, venv + `run.bat`. Pushed to GitHub. Added this CONTEXT.md.
