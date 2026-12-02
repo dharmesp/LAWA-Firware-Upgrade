@@ -383,6 +383,20 @@ async def refresh(mac: str):
     return dict(found=bool(r), status=r["status"] if r else "", ip=r["ip"] if r else "", ping=p["ping"], web=p["web"])
 
 
+@app.get("/api/phones/{mac}/ris-raw")
+async def ris_raw(mac: str):
+    """Raw RIS answer for one phone - for diagnosing 'no IP' problems."""
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    c = cucm()
+    try:
+        await asyncio.to_thread(c.ris, [p["name"]])
+    except Exception as e:
+        return dict(error=str(e), raw=c.last_raw)
+    return dict(error="", raw=c.last_raw)
+
+
 @app.post("/api/phones/{mac}/cancel")
 async def cancel(mac: str, cucm_too: bool = False):
     """Stop managing a phone. A reset/flash already in progress on the phone itself cannot be recalled."""
@@ -477,8 +491,12 @@ def evaluate(p):
         if p["reg"] == "Registered":
             p["state"], p["detail"] = "ready", "Registered - choose firmware and submit"
             log(p, f"Registered (load {p['cucm_load'] or '?'})")
+        elif p.get("ris_error"):
+            p["detail"] = "Cannot ask CUCM for registration: " + p["ris_error"]
+        elif p.get("ris_seen") is False:
+            p["detail"] = "CUCM has no registration record for " + p["name"] + " yet (phone not contacted CUCM)"
         else:
-            p["detail"] = "Waiting for phone to register" + ("" if p["ping"] else " (no ping yet)")
+            p["detail"] = f"CUCM status: {p['reg']} - waiting for Registered" + ("" if p["ping"] else " (no ping yet)")
         return
     if p["state"] != "upgrading" or p["phase"] != "verify":
         return
@@ -527,9 +545,12 @@ async def monitor():
                         ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live])
                         for p in live:
                             p["ris_at"] = ris_t
+                            p["ris_error"] = ""
+                            p["ris_seen"] = p["name"] in ris
                     except Exception as e:
                         ris = {}
                         for p in live:
+                            p["ris_error"] = str(e)[:300]
                             if p["state"] == "upgrading" and not p.get("ris_warned"):
                                 p["ris_warned"] = True
                                 log(p, f"RIS poll failed: {e}")

@@ -50,12 +50,14 @@ class Cucm:
         self.auth = (s["username"], s["password"])
         self.ver = s.get("axl_version") or "14.0"
         self.tftp = (s.get("tftp") or self.host).strip()
+        self.last_raw = ""
 
     def _post(self, url, body, action, timeout=40):
         r = requests.post(
             url, data=body.encode(), auth=self.auth, verify=False, timeout=timeout,
             headers={"Content-Type": "text/xml; charset=utf-8", "SOAPAction": action},
         )
+        self.last_raw = r.text[:8000]
         try:
             root = ET.fromstring(r.content)
         except ET.ParseError:
@@ -190,7 +192,7 @@ class Cucm:
             "</soap:CmSelectionCriteria></soap:selectCmDevice></soapenv:Body></soapenv:Envelope>"
         )
         root = self._post(f"https://{self.host}:8443/realtimeservice2/services/RISService70", env,
-                          '"selectCmDevice"', timeout=20)
+                          '"http://schemas.cisco.com/ast/soap/action/#RisPort#SelectCmDevice"', timeout=20)
         out = {}
         for e in root.iter():
             if lname(e.tag) == "item" and find_text(e, "Name").startswith("SEP") and find_text(e, "Status"):
