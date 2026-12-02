@@ -211,6 +211,13 @@ async def add_phone(body: AddIn):
     if mac in phones and phones[mac]["state"] != "removed":
         raise HTTPException(409, "Already on dashboard")
     c = cucm()
+    try:
+        exists = await asyncio.to_thread(axl_call, c.phone_exists, "SEP" + mac)
+    except Exception as e:
+        raise HTTPException(502, f"Could not check CUCM for SEP{mac}: {e}")
+    if exists:
+        raise HTTPException(409, f"SEP{mac} is already configured in CUCM. It was not added or changed. "
+                                 "Remove it in CUCM first if you want the app to manage it.")
     p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
              state="adding", reg="Unknown", cucm_load="", active="", inactive="", ping=False, web=False,
              t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
@@ -223,14 +230,10 @@ async def add_phone(body: AddIn):
 
 async def do_add(p, c):
     try:
-        exists = await asyncio.to_thread(axl_call, c.phone_exists, p["name"])
-        if exists:
-            p["preexisting"] = True
-            log(p, "Phone already existed in CUCM - will be used as is (never auto-deleted)")
-        else:
-            await asyncio.to_thread(axl_call, c.add_phone, p["mac"], p["model"], settings)
-            log(p, "Added to CUCM (no lines, web access enabled)")
-        p["state"], p["detail"] = "waiting_reg", "Waiting for phone to register..."
+        await asyncio.to_thread(axl_call, c.add_phone, p["mac"], p["model"], settings)
+        log(p, "Added to CUCM (no lines, web access enabled)")
+        if p["state"] != "cancelled":
+            p["state"], p["detail"] = "waiting_reg", "Waiting for phone to register..."
     except Exception as e:
         p["state"], p["error"], p["detail"] = "error", str(e), "Add failed"
         log(p, f"ADD FAILED: {e}")
@@ -288,8 +291,11 @@ async def do_apply(p, c, kind, target):
         log(p, f"Phone Load Name set to {target}" + (f", load server {settings['load_server']}" if settings["load_server"] else ""))
         await asyncio.to_thread(axl_call, c.reset, p["name"])
         log(p, "Reset sent - phone is rebooting")
-        p.update(phase="verify", reset_at=time.time(), detail="Reset sent, waiting for phone to reboot...")
+        if p["state"] != "cancelled":
+            p.update(phase="verify", reset_at=time.time(), detail="Reset sent, waiting for phone to reboot...")
     except Exception as e:
+        if p["state"] == "cancelled":
+            return
         p.update(state="error", error=str(e), detail="Apply failed", phase="")
         log(p, f"APPLY FAILED: {e}")
     save_phones()
@@ -330,6 +336,28 @@ async def retry(mac: str):
         asyncio.create_task(do_add(p, cucm()))
     else:
         p.update(state="waiting_reg", detail="Waiting for phone to register...")
+    save_phones()
+    return p
+
+
+@app.post("/api/phones/{mac}/cancel")
+async def cancel(mac: str, cucm_too: bool = False):
+    """Stop managing a phone. A reset/flash already in progress on the phone itself cannot be recalled."""
+    p = phones.get(mac)
+    if not p:
+        raise HTTPException(404)
+    if p["state"] in ("done", "cancelled"):
+        return p
+    p.update(state="cancelled", phase="", plan=[], step=0, error="", detail="Cancelled by user")
+    log(p, "Cancelled by user (a flash already started on the phone will still finish)")
+    if cucm_too:
+        try:
+            await asyncio.to_thread(axl_call, cucm().remove_phone, p["name"])
+            log(p, "Removed from CUCM")
+            p["detail"] = "Cancelled - removed from CUCM"
+        except Exception as e:
+            log(p, f"Could not remove from CUCM: {e}")
+            p["error"] = f"Cancelled, but removal from CUCM failed: {e}"
     save_phones()
     return p
 

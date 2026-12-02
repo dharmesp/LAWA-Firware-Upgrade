@@ -91,9 +91,9 @@ for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.securit
  for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});el('smsg').textContent='Saved';setTimeout(()=>el('smsg').textContent='',2000);loads={}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
-el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');el('mac').value='';el('mac').focus()}catch(e){el('addmsg').textContent=e.message}};
+el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
-async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}el('addmsg').textContent=errs.join(' | ');if(!errs.length)el('bulk').value=''}
+async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
@@ -114,7 +114,7 @@ function chips(p){const hasMpp=p.plan.some(x=>x[0]=='mpp'),hasS1=p.plan.some(x=>
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
  q('.ip').textContent=p.ip||'waiting for CUCM...';if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
- const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');q('.cl').textContent=p.cucm_load?'CUCM sees: '+p.cucm_load:'';
+ const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');q('.cl').textContent=p.cucm_load?'CUCM sees: '+p.cucm_load:'';
  q('.act').innerHTML=p.active?`<b>${p.active}</b>`:'<span class=mut>detecting...</span>';q('.inact').textContent=p.inactive?'inactive: '+p.inactive:'';
  q('.chips').innerHTML=chips(p);q('.detail').textContent=p.detail;q('.err').textContent=p.error;
  const pre=q('pre'),open=q('details').open;pre.textContent=p.log.join('\n');
@@ -122,10 +122,13 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  const key=p.state+p.error;if(b.dataset.k!=key){b.dataset.k=key;b.innerHTML='';
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(p.state=='ready'||p.state=='waiting_reg')add('Submit',()=>submit(p.mac),'p');
+  if(['adding','waiting_reg','ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');
   if(p.state=='error')add('Retry',()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'p');
   if(!busy)add('Remove',()=>{if(confirm('Remove from dashboard and delete '+p.name+' from CUCM?'))api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'})});
-  if(p.state=='done'||p.state=='error')add('Dismiss',()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}))}
- q('.t1').disabled=q('.t2').disabled=busy||p.state=='done'}
+  if(p.state=='done'||p.state=='error'||p.state=='cancelled')add('Dismiss',()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}))}
+ q('.t1').disabled=q('.t2').disabled=busy||p.state=='done'||p.state=='cancelled'}
+function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
+ [['Keep going',closeDlg],['Cancel, keep in CUCM',()=>{closeDlg();api('/api/phones/'+p.mac+'/cancel',{method:'POST'})}],['Cancel and delete from CUCM',()=>{closeDlg();api('/api/phones/'+p.mac+'/cancel?cucm_too=true',{method:'POST'}).catch(e=>dialog('Cancel failed',esc(e.message),[['OK',closeDlg]]))},'p']])}
 async function submit(mac){try{await api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])})}catch(e){alert(mac+': '+e.message)}}
 async function submitAll(){for(const mac in rows)if(rows[mac].querySelector('.btns button.p')?.textContent=='Submit'&&phoneState[mac]=='ready')await submit(mac)}
 let phoneState={};
