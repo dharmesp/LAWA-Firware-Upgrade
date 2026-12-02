@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Phone Upgrade</title>
+<script>(function(){var t=localStorage.getItem("pu-theme");if(!t)t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)})()</script>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--bd:#e2e6ee;--bd2:#eef1f6;--tx:#1b2433;--mut:#6b7587;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--pri:#2563eb;--pri2:#1d4ed8;--soft:#f7f9fc}
 *{box-sizing:border-box}html,body{overflow-x:hidden}
@@ -48,8 +49,32 @@ details summary{cursor:pointer;font-size:11.5px}
 .toast{background:#1b2433;color:#fff;padding:9px 13px;border-radius:9px;box-shadow:0 8px 24px rgba(15,23,42,.3);font-size:12.5px;max-width:360px;border-left:4px solid #60a5fa}.toast.ok{border-color:#22c55e}.toast.bad{border-color:#ef4444}
 @keyframes fl{from{background:#fde68a}to{background:transparent}}.flash{animation:fl 1.6s ease-out}
 @keyframes pu{0%,100%{opacity:1}50%{opacity:.3}}#conn.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pu 1.4s infinite}
-input.secret{-webkit-text-security:disc;text-security:disc}</style></head><body>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+input.secret{-webkit-text-security:disc;text-security:disc}
+:root{color-scheme:light}
+[data-theme=dark]{color-scheme:dark;--bg:#0e131b;--card:#161c26;--bd:#2a3342;--bd2:#222a37;--tx:#e5e9f1;--mut:#91a0b6;--soft:#1b2230;--pri:#4d8dff;--pri2:#3a79ec;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
+[data-theme=dark] header{background:var(--card)}
+[data-theme=dark] header a:hover{background:var(--soft)}[data-theme=dark] header a.on{background:#1d2c4a;color:#8db4ff}
+[data-theme=dark] input,[data-theme=dark] select,[data-theme=dark] textarea{background:#101620;color:var(--tx);border-color:var(--bd)}
+[data-theme=dark] select:disabled,[data-theme=dark] input:disabled{background:#131a24;color:#64738a}
+[data-theme=dark] button{background:var(--soft);color:var(--tx);border-color:var(--bd)}[data-theme=dark] button:hover{background:#242d3d}
+[data-theme=dark] button.p{background:var(--pri);border-color:var(--pri);color:#fff}[data-theme=dark] button.p:hover{background:var(--pri2)}
+[data-theme=dark] tbody tr:hover{background:#19212d}
+[data-theme=dark] .b{background:#263043;color:#c3cddc}
+[data-theme=dark] .b.ok{background:#12351f;color:#7ee2a0}[data-theme=dark] .b.warn{background:#3b2d0c;color:#f6c75c}
+[data-theme=dark] .b.bad{background:#3d1717;color:#fca5a5}[data-theme=dark] .b.pri{background:#17305c;color:#9bbcff}
+[data-theme=dark] .chip{background:#232c3b;color:#8b99b0}[data-theme=dark] .chip.done{background:#12351f;color:#7ee2a0}[data-theme=dark] .chip.cur{background:#17305c;color:#9bbcff}
+[data-theme=dark] .dot{background:#3a4557}[data-theme=dark] .dot.on{background:#4ade80}
+[data-theme=dark] pre{background:#101620;color:#c3cddc;border-color:var(--bd)}
+[data-theme=dark] .ip{color:#8db4ff}[data-theme=dark] .lock{color:#6f7d93}
+[data-theme=dark] .dlg{background:var(--card);color:var(--tx);box-shadow:0 24px 60px rgba(0,0,0,.6)}[data-theme=dark] .dlg .ft{background:var(--soft)}
+[data-theme=dark] .vs span{background:#263043}[data-theme=dark] .vs span.n{background:#12351f;color:#7ee2a0}
+[data-theme=dark] .ov{background:rgba(0,0,0,.6)}
+[data-theme=dark] .spin,[data-theme=dark] .sp{border-color:#33405a;border-top-color:var(--pri)}
+[data-theme=dark] .toast{background:#0b0f16;border:1px solid var(--bd)}
+@keyframes fld{from{background:#5b4a0f}to{background:transparent}}[data-theme=dark] .flash{animation:fld 1.6s ease-out}
+.theme-btn{padding:4px 9px;min-width:34px}
+</style></head><body>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="d">
  <div class="card" style="padding:10px 12px">
@@ -127,6 +152,9 @@ function sshInfoText(s){const i=s.ssh_loads||{};return i.count?'Saved firmware l
 async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
+function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
+function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}
+setThemeLabel();
 function clearMac(){el('mac').value=''}
 clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
 el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};

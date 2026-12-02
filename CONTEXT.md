@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.1.6)
+## Current state (v1.2.0)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.2.0** Light/dark theme switch: button in header (saved in localStorage "pu-theme", first visit follows the system setting); dark palette is a `[data-theme=dark]` override block at the end of the CSS (variables + overrides for inputs, buttons, pills, chips, dialogs, toasts). Head script sets the theme before first paint (no flash). Test helpers in scratchpad: ex.py extracts the longest script, smoke.js fake DOM. Ideas offered but not built: summary strip with counts, stepper+progress bar per phone, row color bars, model icons, first-run checklist, notifications, activity feed, CSV export.
 - **v1.1.6** (1) No browser autofill/remember: MAC box and bulk box autocomplete=off + unique names + MAC cleared on load/pageshow; AXL/SSH passwords are type=text with CSS text-security (so Chrome never sees a password field and cannot fill a saved username into the MAC box). (2) Removed top "Run Stage 1 / Run Stage 2" buttons and runAll(). (3) Row button "Remove" renamed "Delete from CUCM" with clear dialog (hidden when the phone is already gone from CUCM); "Dismiss" only removes the row.
 - **v1.1.5** Fix: table header was `position:sticky` inside an overflow:hidden card so it floated over the first row (removed sticky). New "Change Stage 1" button (Stage 1 column, while state is stage2_ready) -> POST /api/phones/{mac}/stage1/reopen returns the phone to `ready` with s1=pending; refused (409) once Stage 2 runs. Phone version `rootfs88xx.x` is normalised to `sip88xx.x` (phonepage.clean).
 - **v1.1.4** SSH strictly manual: only `ssh_fetch()` (called by Settings buttons "Save & test SSH" and "Refresh firmware list from CUCM") opens SSH. Dropdowns read the saved ssh_loads.json (`ssh_saved()`, read-only); no auto-fetch, no auto-retry, saved list no longer deleted when login changes. Add/delete phone, stages, page loads never touch SSH (verified with mocks: 0 connections until the button is pressed).
