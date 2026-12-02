@@ -48,29 +48,28 @@ details summary{cursor:pointer;font-size:11.5px}
 .toast{background:#1b2433;color:#fff;padding:9px 13px;border-radius:9px;box-shadow:0 8px 24px rgba(15,23,42,.3);font-size:12.5px;max-width:360px;border-left:4px solid #60a5fa}.toast.ok{border-color:#22c55e}.toast.bad{border-color:#ef4444}
 @keyframes fl{from{background:#fde68a}to{background:transparent}}.flash{animation:fl 1.6s ease-out}
 @keyframes pu{0%,100%{opacity:1}50%{opacity:.3}}#conn.live::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#22c55e;margin-right:6px;animation:pu 1.4s infinite}
-</style></head><body>
+input.secret{-webkit-text-security:disc;text-security:disc}</style></head><body>
 <header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="d">
  <div class="card" style="padding:10px 12px">
   <div class="bar">
-   <input id="mac" placeholder="MAC  AABB.CCDD.EEFF" size="20">
+   <input id="mac" name="phone-mac-entry" placeholder="MAC  AABB.CCDD.EEFF" size="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <select id="model"></select>
    <button class="p" id="add">Add phone</button>
    <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
    <span id="addmsg" class="err"></span>
-   <span style="margin-left:auto;display:flex;gap:6px;align-items:center"><span class="mut">All ready phones:</span><button onclick="runAll(1)">Run Stage 1</button><button onclick="runAll(2)">Run Stage 2</button></span>
   </div>
-  <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
+  <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" name="bulk-entry" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
  </div>
- <div class="tw"><table><colgroup><col style="width:8%"><col style="width:11%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:17%"><col style="width:19%"><col style="width:8%"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="tw"><table><colgroup><col style="width:8%"><col style="width:11%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:10%"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
 <section id="s" class="hid">
  <div class="card"><h3 style="margin-top:0">CUCM connection</h3><div class="f">
   <label>CUCM publisher IP/host</label><input id="s_host">
-  <label>AXL username</label><input id="s_username">
-  <label>AXL password</label><input id="s_password" type="password" placeholder="(unchanged)">
+  <label>AXL username</label><input id="s_username" name="axl-user-field" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <label>AXL password</label><input id="s_password" name="axl-secret-field" class="secret" placeholder="(unchanged)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
   <label>AXL version</label><input id="s_axl_version" placeholder="14.0">
   <label>TFTP server (blank = publisher)</label><input id="s_tftp">
   <label>Load server for phones (optional)</label><input id="s_load_server" placeholder="blank = leave default">
@@ -78,8 +77,8 @@ details summary{cursor:pointer;font-size:11.5px}
  <div class="card"><h3 style="margin-top:0">CUCM SSH login (optional, separate from AXL)</h3>
   <div class="mut" style="margin-bottom:8px">Uses the CUCM <b>OS Administrator</b> account to run <code>file list tftp *.loads</code> and list every installed firmware file for the dropdowns. Leave the user blank to disable.</div><div class="f">
   <label>SSH host</label><input id="s_ssh_host" placeholder="blank = same as CUCM publisher">
-  <label>SSH username</label><input id="s_ssh_user" placeholder="OS administrator user">
-  <label>SSH password</label><input id="s_ssh_password" type="password" placeholder="password">
+  <label>SSH username</label><input id="s_ssh_user" name="ssh-user-field" placeholder="OS administrator user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <label>SSH password</label><input id="s_ssh_password" name="ssh-secret-field" class="secret" placeholder="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
  </div><div class="bar" style="margin-top:8px"><button onclick="testSsh()">Save &amp; test SSH</button><button onclick="refreshSsh()">Refresh firmware list from CUCM</button><span id="sshmsg" class="mut"></span></div><div class="mut" id="sshinfo" style="margin-top:6px"></div></div>
  <div class="card"><h3 style="margin-top:0">Phone defaults (used when adding a phone)</h3>
   <div class="mut" style="margin-bottom:8px">Required fields CUCM asks for. The phone is added with line 1 (DN + partition below) and the description "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div><div class="f">
@@ -89,7 +88,7 @@ details summary{cursor:pointer;font-size:11.5px}
   <label>Line 1 (needed to register)</label><div><label><input type="checkbox" id="s_assign_line" style="width:auto"> assign a line</label></div>
   <label>Line 1 DN *</label><input id="s_line_dn" placeholder="e.g. 8184426593">
   <label>Line 1 Route Partition</label><input id="s_line_partition" list="dl_pt" placeholder="e.g. VNY_Phones_PT">
-  <label>Owner</label><div><select id="s_owner_type" onchange="el('s_owner_user').classList.toggle('hid',this.value!='User')"><option>Anonymous</option><option>User</option></select> <input id="s_owner_user" class="hid" placeholder="Owner User ID" style="width:200px"></div>
+  <label>Owner</label><div><select id="s_owner_type" onchange="el('s_owner_user').classList.toggle('hid',this.value!='User')"><option>Anonymous</option><option>User</option></select> <input id="s_owner_user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" class="hid" placeholder="Owner User ID" style="width:200px"></div>
   <label>Location</label><input id="s_locationName" list="dl_loc" placeholder="blank = Hub_None">
   <label>Calling search space</label><input id="s_callingSearchSpaceName" list="dl_css" placeholder="blank = None">
   <label>SIP Profile *</label><input id="s_sipProfileName" list="dl_sip" placeholder="Standard SIP Profile">
@@ -128,6 +127,8 @@ function sshInfoText(s){const i=s.ssh_loads||{};return i.count?'Saved firmware l
 async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
+function clearMac(){el('mac').value=''}
+clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
 el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
@@ -172,11 +173,12 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
  const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
  const b=q('.btns');const busy=p.state=='upgrading'||p.state=='adding';
- const key=p.state+p.error;if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
+ const key=p.state+p.error+(p.detail||'').includes('removed from CUCM');if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(['adding','waiting_reg','ready','stage2_ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');
   if(p.state=='error')add('Retry',()=>act(()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'Retrying '+p.mac,'Retry failed'),'p');
-  if(!busy)add('Remove',()=>dialog('Remove '+p.mac+'?','Removes it from the dashboard <b>and deletes '+esc(p.name)+' from CUCM</b>.',[['Keep',closeDlg],['Remove and delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' removed from CUCM','Remove failed')},'p']]));
+  const gone=(p.state=='done'&&p.s2=='done')||(p.detail||'').includes('removed from CUCM');
+  if(!busy&&!gone)add('Delete from CUCM',()=>dialog('Delete '+p.name+' from CUCM?','This deletes <b>'+esc(p.name)+'</b> from CUCM and removes it from this list. The phone itself is not touched.',[['Keep',closeDlg],['Delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' deleted from CUCM','Delete failed')},'p']]));
   if(p.state=='done'||p.state=='error'||p.state=='cancelled')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
  stageUI(tr,p)}
 function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',S=sel[p.mac]||{t1:'',t2:''};
@@ -209,9 +211,6 @@ async function runStage(p,n){const S=sel[p.mac]||{};const t=n==1?S.t1:S.t2;
  return act(()=>api('/api/phones/'+p.mac+'/'+(n==1?'stage1':'stage2'),{method:'POST',body:JSON.stringify({target:t})}),(n==1?'Stage 1':'Stage 2')+' started for '+p.mac,'Cannot start stage '+n)}
 async function reopenStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/reopen',{method:'POST'}),'Stage 1 re-opened for '+p.mac,'Cannot change Stage 1')}
 async function skipStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/skip',{method:'POST'}),'Stage 1 skipped for '+p.mac,'Cannot skip Stage 1')}
-async function runAll(n){const want=n==1?'ready':'stage2_ready';const m=lastList.filter(x=>x.state==want&&(n==1||x.mpp_capable));
- if(!m.length){dialog('Nothing ready',n==1?'No phone is registered and waiting for Stage 1.':'No phone has finished Stage 1 yet.',[['OK',closeDlg,'p']]);return}
- for(const p of m)await runStage(p,n)}
 let phoneState={};
 let lastList=[];function refreshRow(mac){const pp=lastList.find(x=>x.mac==mac);if(pp)upd(pp)}
 function render(list){lastList=list;const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}

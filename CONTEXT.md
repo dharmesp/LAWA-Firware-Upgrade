@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.1.5)
+## Current state (v1.1.6)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.1.6** (1) No browser autofill/remember: MAC box and bulk box autocomplete=off + unique names + MAC cleared on load/pageshow; AXL/SSH passwords are type=text with CSS text-security (so Chrome never sees a password field and cannot fill a saved username into the MAC box). (2) Removed top "Run Stage 1 / Run Stage 2" buttons and runAll(). (3) Row button "Remove" renamed "Delete from CUCM" with clear dialog (hidden when the phone is already gone from CUCM); "Dismiss" only removes the row.
 - **v1.1.5** Fix: table header was `position:sticky` inside an overflow:hidden card so it floated over the first row (removed sticky). New "Change Stage 1" button (Stage 1 column, while state is stage2_ready) -> POST /api/phones/{mac}/stage1/reopen returns the phone to `ready` with s1=pending; refused (409) once Stage 2 runs. Phone version `rootfs88xx.x` is normalised to `sip88xx.x` (phonepage.clean).
 - **v1.1.4** SSH strictly manual: only `ssh_fetch()` (called by Settings buttons "Save & test SSH" and "Refresh firmware list from CUCM") opens SSH. Dropdowns read the saved ssh_loads.json (`ssh_saved()`, read-only); no auto-fetch, no auto-retry, saved list no longer deleted when login changes. Add/delete phone, stages, page loads never touch SSH (verified with mocks: 0 connections until the button is pressed).
 - **v1.1.3** Lower CUCM load. RIS already ONE batched call for all phones; now 5s while any phone is registering/upgrading, 20s when all are idle (RIS_FAST/RIS_IDLE). Existence check for new phones batched: phones added within 0.5s share ONE SQL query (cucm.existing_devices; falls back to getPhone if SQL not allowed). AXL calls paced: 0.3s between reads, 3s between writes (READ_GAP/WRITE_GAP; CUCM write throttle ~20/min). Firmware/profile lists cached 30 min (CACHE_TTL), "Load choices from CUCM" forces refresh. Measured with mocks: 6 parallel adds = 1 existence query + 6 addPhone; 10 dropdown loads = 1 device_defaults + 1 loads_in_use.
