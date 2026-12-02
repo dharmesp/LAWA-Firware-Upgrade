@@ -25,6 +25,8 @@ td input{width:230px;margin-bottom:3px;display:block}
 .dlg .ft{padding:12px 18px;background:#f3f4f6;display:flex;gap:8px;justify-content:flex-end}
 .vs{display:flex;align-items:center;gap:10px;font-size:18px;margin:6px 0 12px}.vs span{padding:2px 10px;border-radius:6px;background:#e5e7eb}.vs span.n{background:#bbf7d0;color:#166534}
 .spin{display:inline-block;width:16px;height:16px;border:3px solid #cbd5e1;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:60}
+.toast{background:#111827;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 6px 18px rgba(0,0,0,.3);font-size:13px;max-width:360px;border-left:4px solid #60a5fa}.toast.ok{border-color:#22c55e}.toast.bad{border-color:#ef4444}
 </style></head><body>
 <header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
@@ -90,10 +92,10 @@ async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');
  const e=Object.entries(o.errors||{});m.textContent=e.length?'some lists failed: '+e.map(x=>x[0]+' ('+x[1]+')').join('; '):'loaded '+o.devicePools.length+' device pools';}catch(e){m.textContent=e.message}}
 async function saveSettings(){const b={password:el('s_password').value,auto_delete:el('s_auto_delete').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
 for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.security_profiles[m]=el('sec_'+m).value.trim()}
- for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});el('smsg').textContent='Saved';setTimeout(()=>el('smsg').textContent='',2000);loads={}}
+ for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
 async function testSettings(){await saveSettings();const o=el('testout');o.classList.remove('hid');o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});o.textContent=Object.entries(r).map(([k,v])=>k.toUpperCase()+': '+v).join('\n')}catch(e){o.textContent=e.message}}
 async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
-el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
+el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
@@ -125,17 +127,20 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(p.state=='ready'||p.state=='waiting_reg')add('Submit',()=>submit(p.mac),'p');
   if(['adding','waiting_reg','ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');
-  if(p.state=='error')add('Retry',()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'p');
-  if(!busy)add('Remove',()=>{if(confirm('Remove from dashboard and delete '+p.name+' from CUCM?'))api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'})});
-  if(p.state=='done'||p.state=='error'||p.state=='cancelled')add('Dismiss',()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}))}
+  if(p.state=='error')add('Retry',()=>act(()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'Retrying '+p.mac,'Retry failed'),'p');
+  if(!busy)add('Remove',()=>dialog('Remove '+p.mac+'?','Removes it from the dashboard <b>and deletes '+esc(p.name)+' from CUCM</b>.',[['Keep',closeDlg],['Remove and delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' removed from CUCM','Remove failed')},'p']]));
+  if(p.state=='done'||p.state=='error'||p.state=='cancelled')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
  q('.t1').disabled=q('.t2').disabled=busy||p.state=='done'||p.state=='cancelled'}
 function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
- [['Keep going',closeDlg],['Cancel, keep in CUCM',()=>{closeDlg();api('/api/phones/'+p.mac+'/cancel',{method:'POST'})}],['Cancel and delete from CUCM',()=>{closeDlg();api('/api/phones/'+p.mac+'/cancel?cucm_too=true',{method:'POST'}).catch(e=>dialog('Cancel failed',esc(e.message),[['OK',closeDlg]]))},'p']])}
-async function submit(mac){try{await api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])})}catch(e){alert(mac+': '+e.message)}}
-async function submitAll(){for(const mac in rows)if(rows[mac].querySelector('.btns button.p')?.textContent=='Submit'&&phoneState[mac]=='ready')await submit(mac)}
+ [['Keep going',closeDlg],['Cancel, keep in CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel',{method:'POST'}),p.mac+' cancelled','Cancel failed')}],['Cancel and delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel?cucm_too=true',{method:'POST'}),p.mac+' cancelled and removed from CUCM','Cancel failed')},'p']])}
+async function submit(mac){return act(()=>api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])}),'Submitted '+mac,'Cannot submit '+mac)}
+async function submitAll(){const m=Object.keys(rows).filter(x=>phoneState[x]=='ready');if(!m.length){dialog('Submit all','No phones are ready yet. A phone is ready once it has registered with CUCM.',[['OK',closeDlg,'p']]);return}for(const x of m)await submit(x)}
 let phoneState={};
 function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;upd(p)}
  for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
+function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;el('toasts').append(t);setTimeout(()=>t.remove(),4000)}
+async function act(fn,okMsg,failTitle){try{const r=await fn();if(okMsg)toast(okMsg,'ok');return r}catch(e){dialog(failTitle||'Action failed','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}}
+window.addEventListener('unhandledrejection',e=>{dialog('Something went wrong','<div style="color:#b91c1c">'+esc(e.reason&&e.reason.message||e.reason)+'</div>',[['OK',closeDlg,'p']])});
 function dialog(title,body,btns){let o=el('dlg');if(o)o.remove();o=document.createElement('div');o.id='dlg';o.className='ov';
  o.innerHTML='<div class="dlg"><h3></h3><div class="bd"></div><div class="ft"></div></div>';o.querySelector('h3').textContent=title;o.querySelector('.bd').innerHTML=body;
  for(const [t,f,cls] of btns||[]){const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;o.querySelector('.ft').append(x)}
@@ -157,4 +162,4 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
 (async()=>{api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';render(JSON.parse(e.data))};es.onerror=()=>el('conn').textContent='disconnected - retrying';
  const s=await api('/api/settings');if(!s.host)tab('s')})();
-</script></body></html>
+</script><div id="toasts"></div></body></html>
