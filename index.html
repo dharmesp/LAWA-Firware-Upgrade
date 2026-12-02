@@ -138,6 +138,8 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .eta u{position:absolute;inset:0;text-decoration:none;font-size:9.5px;font-weight:700;line-height:14px;text-align:center;color:#0b1b3a;mix-blend-mode:normal;text-shadow:0 0 3px rgba(255,255,255,.7)}
 .eta.full i{background:linear-gradient(90deg,#22c55e,#4ade80);animation:none;transition:width .6s ease-out}.eta.full u{color:#052e16}
 @keyframes shine{to{background-position:-200% 0}}
+.ck{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--mut)}.ck u{text-decoration:none}.ck i{width:7px;height:7px;border-radius:50%;background:var(--ok)}.ck.bad i{background:var(--bad)}.ck.busy i{background:var(--pri);animation:pls .7s ease-in-out infinite alternate}
+@keyframes pls{from{transform:scale(.7);opacity:.5}to{transform:scale(1.5);opacity:1}}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -344,6 +346,7 @@ setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m]
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
  setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
+ setH(q('.cl'),['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at?'':'<span class="ck'+(p.ris_error?' bad':'')+'" data-a="'+p.ris_at+'" data-b="'+(p.ris_busy?1:0)+'"><i></i><u></u></span>');
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
  setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'CUCM active <b>'+esc(p.cucm_load||'-')+'</b><br>inactive '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
@@ -381,7 +384,7 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  setH(q('.s2st'),h2)}
 const doneBar=()=>'<div class="eta full"><i style="width:100%"></i><u>100%</u></div>';
 const etaBar=p=>'<div class="eta" data-s="'+(p.started||0)+'" data-e="'+(p.eta||300)+'"><i></i><u></u></div>';
-function tickEta(){const now=Date.now()/1000;for(const e of document.querySelectorAll('.eta[data-s]')){const s=+e.dataset.s,E=+e.dataset.e||300,t=Math.max(0,now-s);
+function tickEta(){const now=Date.now()/1000;for(const e of document.querySelectorAll('.ck')){const a=+e.dataset.a,b=e.dataset.b=='1',s=Math.max(0,Math.round(now-a));e.classList.toggle('busy',b);e.lastChild.textContent=b?'asking CUCM...':(e.classList.contains('bad')?'CUCM query failed ':'checked ')+(s<2?'just now':s+'s ago')}for(const e of document.querySelectorAll('.eta[data-s]')){const s=+e.dataset.s,E=+e.dataset.e||300,t=Math.max(0,now-s);
  let f=t<E?0.9*(1-Math.pow(1-t/E,1.6)):0.9+0.08*(1-Math.exp(-(t-E)/E));const left=Math.round(E-t);
  e.firstChild.style.width=(f*100).toFixed(1)+'%';e.lastChild.textContent=Math.round(f*100)+'% - '+(left>0?'about '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' left':'taking longer than usual')}}
 setInterval(tickEta,1000);

@@ -167,6 +167,11 @@ def load_state():
                 p["state"], p["error"] = "error", "Interrupted by app restart - use Retry"
 
 
+def bump():
+    global version
+    version += 1            # push a live update to the browser without touching the disk
+
+
 def save_phones():
     global version
     version += 1
@@ -894,15 +899,21 @@ async def monitor():
                 busy = any(p["state"] in ("waiting_reg", "upgrading", "error") for p in live)
                 if time.time() - ris_t >= (RIS_FAST if busy else RIS_IDLE):
                     ris_t = time.time()
+                    for p in live:
+                        p["ris_busy"] = True
+                    bump()
                     try:
                         ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live])
                         for p in live:
                             p["ris_at"] = ris_t
                             p["ris_error"] = ""
+                            p["ris_busy"] = False
                             p["ris_seen"] = p["name"] in ris
                     except Exception as e:
                         ris = {}
                         for p in live:
+                            p["ris_busy"] = False
+                            p["ris_at"] = time.time()
                             p["ris_error"] = str(e)[:300]
                             if p["state"] == "upgrading" and not p.get("ris_warned"):
                                 p["ris_warned"] = True
