@@ -29,7 +29,7 @@ TICK = 4
 DEFAULT_SETTINGS = dict(
     host="", username="", password="", axl_version="14.0", tftp="", load_server="",
     devicePoolName="", commonPhoneConfigName="", locationName="", button_templates={}, security_profiles={},
-    callingSearchSpaceName="", sipProfileName="", auto_delete=True,
+    callingSearchSpaceName="", sipProfileName="", owner_type="Anonymous", owner_user="", auto_delete=True,
     mpp_loads={}, extra_loads="",
 )
 
@@ -150,7 +150,7 @@ async def cucm_options():
 
 @app.get("/api/models")
 def get_models():
-    return {k: dict(mpp=v["mpp"], proto=v["proto"]) for k, v in MODELS.items()}
+    return {k: dict(mpp=v["mpp"], proto=v["proto"], tmpl=v["tmpl"], sec=v["sec"]) for k, v in MODELS.items()}
 
 
 @app.get("/api/loads")

@@ -102,6 +102,12 @@ class Cucm:
         loc = (settings.get("locationName") or "").strip() or "Hub_None"
         css = (settings.get("callingSearchSpaceName") or "").strip()
         sip = (settings.get("sipProfileName") or "").strip() or "Standard SIP Profile"
+        owner = ""
+        if (settings.get("owner_type") or "Anonymous") == "User":
+            ou = (settings.get("owner_user") or "").strip()
+            if not ou:
+                raise AxlError("Settings: Owner is set to User but no Owner User ID given")
+            owner = f"<ownerUserName>{esc(ou)}</ownerUserName>"   # Anonymous = element omitted
         xml = (
             "<phone>"
             f"<name>{name}</name><description>temp phone for upgrade - {mac}</description>"
@@ -110,7 +116,7 @@ class Cucm:
             + (f"<callingSearchSpaceName>{esc(css)}</callingSearchSpaceName>" if css else "")
             + f"<devicePoolName>{esc(pool)}</devicePoolName>"
             f"<commonPhoneConfigName>{esc(cpp)}</commonPhoneConfigName>"
-            f"<locationName>{esc(loc)}</locationName>"
+            f"<locationName>{esc(loc)}</locationName>{owner}"
             "<useTrustedRelayPoint>Default</useTrustedRelayPoint>"
             "<builtInBridgeStatus>Default</builtInBridgeStatus>"
             "<packetCaptureMode>None</packetCaptureMode>"

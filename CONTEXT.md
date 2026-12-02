@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.11)
+## Current state (v1.0.12)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.12** More mandatory CUCM fields as Settings: Owner (Anonymous default, or User + Owner User ID -> `ownerUserName`), SIP Profile * and Device Security Profile * (per model) now shown prefilled with defaults (Standard SIP Profile; "Cisco <model> - Standard SIP Non-Secure Profile"), Location prefilled Hub_None, button template per model prefilled. UNVERIFIED: Anonymous owner is sent by omitting ownerUserName; if CUCM still demands an owner, adjust.
 - **v1.0.11** Adding a phone now first checks CUCM (getPhone): if SEP<MAC> exists the add is refused (HTTP 409) and the UI shows a popup; nothing is changed in CUCM. Added per-row Cancel (state `cancelled`; dialog: keep going / cancel keep in CUCM / cancel and delete from CUCM; in-flight tasks guarded). Pre-existing phones are no longer adopted.
 - **v1.0.10** Replaced template-phone cloning with explicit mandatory fields in Settings (Device Pool*, Common Phone Profile*, per-model Phone Button Template*, optional Location/CSS/SIP/security profile) with pick-lists loaded from CUCM (`/api/cucm/options`). Description is now "temp phone for upgrade - <MAC>". Location defaults to Hub_None, SIP profile to Standard SIP Profile.
 - **v1.0.9** Test release only (version bump) to verify the in-app update on a remote PC running 1.0.8.
