@@ -142,8 +142,6 @@ def put_settings(body: dict):
     settings = fill_defaults(new)
     SETTINGS_F.write_text(json.dumps(settings, indent=1))
     caches.clear()
-    if before != (settings.get("ssh_host"), settings.get("ssh_user"), settings.get("ssh_password"), settings.get("host")):
-        SSH_LOADS_F.unlink(missing_ok=True)      # different server/login -> old list no longer valid
     return {"ok": True}
 
 
@@ -162,8 +160,8 @@ async def test_settings():
         out["ris"] = f"FAILED: {e} (AXL user needs role 'Standard RealtimeAndTraceCollection')"
     if settings.get("ssh_user"):
         try:
-            names, err = await ssh_loads()
-            out["ssh"] = f"OK - {len(names)} firmware loads (saved list)" if not err else f"FAILED: {err}"
+            i = ssh_info()
+            out["ssh"] = f"saved list: {i['count']} loads (use 'Save & test SSH' to re-read)" if i["count"] else "no saved list yet - use 'Save & test SSH' on this page"
         except Exception as e:
             out["ssh"] = f"FAILED: {e}"
     for key, label in (("devicePoolName", "Device pool"), ("commonPhoneConfigName", "Common phone profile")):
@@ -193,35 +191,34 @@ async def cucm_options(force: bool = False):
 
 
 def ssh_info():
+    """What is saved from the last manual SSH read (shown on the Settings page)."""
     if SSH_LOADS_F.exists():
         try:
             d = json.loads(SSH_LOADS_F.read_text())
-            return dict(count=len(d["names"]), fetched=d["fetched"])
+            return dict(count=len(d["names"]), fetched=d["fetched"], host=d.get("host", ""))
         except Exception:
             pass
-    return dict(count=0, fetched=0)
+    return dict(count=0, fetched=0, host="")
 
 
-async def ssh_loads(force=False):
-    """Firmware names from the CUCM TFTP server. Fetched over SSH ONCE and saved; reused until force=True."""
-    if not settings.get("ssh_user") or not ssh_host():
-        return [], ""
-    if not force and SSH_LOADS_F.exists():
+def ssh_saved():
+    """Saved firmware names. READ-ONLY: never opens an SSH connection."""
+    if SSH_LOADS_F.exists():
         try:
-            return json.loads(SSH_LOADS_F.read_text())["names"], ""
+            return json.loads(SSH_LOADS_F.read_text())["names"]
         except Exception:
             pass
-    last_fail = caches.get("ssh_fail")
-    if not force and last_fail and time.time() - last_fail[0] < 300:
-        return [], last_fail[1]                        # do not hammer SSH after a failure
-    try:
-        names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
-    except Exception as e:
-        caches["ssh_fail"] = (time.time(), str(e))
-        return [], str(e)
-    caches.pop("ssh_fail", None)
+    return []
+
+
+async def ssh_fetch():
+    """The ONLY place SSH is used. Called only by the two Settings-page buttons.
+    Adding/deleting phones, firmware changes, page loads and dropdowns never come here."""
+    if not settings.get("ssh_user") or not ssh_host():
+        raise RuntimeError("Enter the SSH host and OS administrator login first")
+    names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
     SSH_LOADS_F.write_text(json.dumps(dict(fetched=time.time(), host=ssh_host(), names=names)))
-    return names, ""
+    return names
 
 
 def ssh_host():
@@ -232,19 +229,22 @@ def ssh_host():
 async def test_ssh():
     if not settings.get("ssh_user") or not ssh_host():
         return dict(ok=False, message="Enter an SSH username (and host, or set the CUCM publisher first).")
-    names, err = await ssh_loads(force=True)
-    if err:
-        return dict(ok=False, message=err)
-    return dict(ok=True, message=f"OK - {len(names)} firmware loads found on TFTP and saved (no need to reconnect)")
+    try:
+        names = await ssh_fetch()
+    except Exception as e:
+        return dict(ok=False, message=str(e))
+    caches.clear()
+    return dict(ok=True, message=f"OK - {len(names)} firmware loads found on TFTP and saved. SSH is not used again unless you click this button.")
 
 
 @app.post("/api/loads/refresh-ssh")
 async def refresh_ssh_loads():
     """Manual re-read of the TFTP firmware list (e.g. after installing a new device pack)."""
-    names, err = await ssh_loads(force=True)
+    try:
+        names = await ssh_fetch()
+    except Exception as e:
+        raise HTTPException(502, str(e))
     caches.clear()
-    if err:
-        raise HTTPException(502, err)
     return dict(count=len(names))
 
 
@@ -278,8 +278,10 @@ async def get_loads(model: str):
     default = caches["dd"][1].get(m["product"], {}).get("load", "")
     found = set(caches["inuse"][1].get(m["product"], set()))
     ssh_note = ""
-    if settings.get("ssh_user"):
-        names_all, ssh_note = await ssh_loads()
+    if settings.get("ssh_user") or ssh_saved():
+        names_all = ssh_saved()
+        if not names_all:
+            ssh_note = "No saved TFTP list - open Settings and click Save & test SSH once"
         for n in names_all:
             if re.search(m["fam"], n, re.I):
                 found.add(n)
