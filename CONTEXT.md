@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.6)
+## Current state (v1.0.7)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.7** Update flow now uses an in-page modal window (Software Update dialog: checking, update available v-old to v-new with Later/Update now, progress, restart, errors) instead of browser alert/confirm; auto-prompts on page load when an update exists.
 - **v1.0.6** Added update.bat + update_cli.py: update from the command line when the in-app button is unavailable (installs deps, runs updater). Does not restart the app.
 - **v1.0.5** Corporate SSL inspection broke GitHub calls (CERTIFICATE_VERIFY_FAILED). Added `truststore` (Windows cert store) injected at start of app.py and updater.py; run.bat now runs pip install -r each start so new deps arrive.
 - **v1.0.4** Update check: clearer error when repo is private (GitHub raw returns 404). Repo is currently PRIVATE, so in-app update cannot work until it is made public.

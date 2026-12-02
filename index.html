@@ -19,8 +19,14 @@ th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:
 .f{display:grid;grid-template-columns:200px 1fr;gap:8px 12px;max-width:760px;align-items:center}.f input,.f textarea{width:100%}
 .err{color:var(--bad);font-size:12px}.hid{display:none}pre{margin:4px 0 0;font-size:11px;white-space:pre-wrap;color:#374151;background:#f3f4f6;padding:6px;border-radius:4px;max-height:160px;overflow:auto}
 td input{width:230px;margin-bottom:3px;display:block}
+.ov{position:fixed;inset:0;background:rgba(17,24,39,.55);display:flex;align-items:center;justify-content:center;z-index:50}
+.dlg{background:#fff;border-radius:10px;width:440px;max-width:92vw;box-shadow:0 20px 50px rgba(0,0,0,.35);overflow:hidden}
+.dlg h3{margin:0;padding:14px 18px;background:#111827;color:#fff;font-size:15px}.dlg .bd{padding:18px;line-height:1.5}
+.dlg .ft{padding:12px 18px;background:#f3f4f6;display:flex;gap:8px;justify-content:flex-end}
+.vs{display:flex;align-items:center;gap:10px;font-size:18px;margin:6px 0 12px}.vs span{padding:2px 10px;border-radius:6px;background:#e5e7eb}.vs span.n{background:#bbf7d0;color:#166534}
+.spin{display:inline-block;width:16px;height:16px;border:3px solid #cbd5e1;border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes sp{to{transform:rotate(360deg)}}
 </style></head><body>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate()">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><span id="ver" class="mut"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="d">
  <div class="card">
@@ -118,9 +124,25 @@ async function submitAll(){for(const mac in rows)if(rows[mac].querySelector('.bt
 let phoneState={};
 function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;upd(p)}
  for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
-async function checkUpdate(){const b=el('upd');b.disabled=true;b.textContent='Checking...';try{const r=await api('/api/update/check');
- if(r.error){alert(r.error)}else if(r.update_available){if(confirm('Update '+r.current+' -> '+r.latest+'? Settings and phone list are kept. The app will restart.')){b.textContent='Updating...';await api('/api/update/apply',{method:'POST'});el('conn').textContent='restarting...';setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000);return}}else alert('You are up to date ('+r.current+')')}catch(e){alert(e.message)}b.disabled=false;b.textContent='Check for updates'}
-(async()=>{api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available)el('upd').className='p'});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');
+function dialog(title,body,btns){let o=el('dlg');if(o)o.remove();o=document.createElement('div');o.id='dlg';o.className='ov';
+ o.innerHTML='<div class="dlg"><h3></h3><div class="bd"></div><div class="ft"></div></div>';o.querySelector('h3').textContent=title;o.querySelector('.bd').innerHTML=body;
+ for(const [t,f,cls] of btns||[]){const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;o.querySelector('.ft').append(x)}
+ document.body.append(o)}
+const closeDlg=()=>{const o=el('dlg');if(o)o.remove()};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+async function checkUpdate(quiet){const b=el('upd');b.disabled=true;b.textContent='Checking...';
+ if(!quiet)dialog('Software Update','<span class="spin"></span>Checking for updates...',[]);
+ try{const r=await api('/api/update/check');
+  if(r.error){if(!quiet)dialog('Update check failed','<div class="err" style="font-size:13px">'+esc(r.error)+'</div>',[['Close',closeDlg]])}
+  else if(r.update_available){dialog('Update available','<div class="vs"><span>v'+esc(r.current)+'</span>&rarr;<span class="n">v'+esc(r.latest)+'</span></div>A new version is ready. Your settings and phone list are kept, and the app restarts automatically. Phones that are mid-upgrade pause until it is back.',[['Later',closeDlg],['Update now',()=>doUpdate(r),'p']])}
+  else if(!quiet)dialog('Software Update','You are up to date.<div class="vs"><span class="n">v'+esc(r.current)+'</span></div>',[['OK',closeDlg,'p']])}
+ catch(e){if(!quiet)dialog('Update check failed',esc(e.message),[['Close',closeDlg]])}
+ b.disabled=false;b.textContent='Check for updates'}
+async function doUpdate(r){dialog('Updating','<span class="spin"></span>Downloading v'+esc(r.latest)+' and installing...',[]);
+ try{await api('/api/update/apply',{method:'POST'})}catch(e){dialog('Update failed','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['Close',closeDlg]]);return}
+ dialog('Restarting','<span class="spin"></span>Update installed. Restarting the app...',[]);
+ setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
+(async()=>{api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';render(JSON.parse(e.data))};es.onerror=()=>el('conn').textContent='disconnected - retrying';
  const s=await api('/api/settings');if(!s.host)tab('s')})();
 </script></body></html>
