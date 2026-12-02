@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.3.3)
+## Current state (v1.3.4)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.3.4** Gentler CUCM polling: RIS every 15s while a phone is registering/upgrading (was 5s), every 60s when idle (was 20s). ETA bar and 'checked Ns ago' indicator are now updated in place (separate `.s1bar`/`.s2bar` elements, `setBar`; `.ck` span kept and only its data attributes change) so they no longer restart when status text/RIS refreshes; on completion the running bar animates to a full green 100% instead of being replaced.
 - **v1.3.3** CUCM column shows when CUCM was last queried: under the Registered badge a dot + 'checked Ns ago' (ticks every second); while a RIS query is in flight the dot pulses blue and says 'asking CUCM...'; red 'CUCM query failed' on RIS error. Backend sets `ris_busy` before the batched RIS call and `ris_at` after (also on failure); `bump()` pushes the in-flight flag to the browser without writing phones.json. No extra CUCM calls were added.
 - **v1.3.2** Simulated ETA progress bars under Stage 1 / Stage 2 while a stage runs. Backend learns real durations (`durations.json`, kept on update, gitignored): median of last 5 runs per firmware, else per model, else 5 min default; runs under 20s are ignored. Phone gets `eta` + `run_kind` on start_step; `record_duration` on complete_step. UI: bar climbs on a 1s client timer (eases to ~90% at the ETA, creeps to 98% if slower, shows 'taking longer than usual'); when the phone is back/registered and the stage completes the row shows a full green 100% bar. Bar is fake by design - real completion is still detected from RIS/phone web.
 - **v1.3.1** No self-registration: removed /api/auth/setup and the create-account screen. First start creates built-in user `admin` with a random password printed once in the console window (auth.bootstrap); admins add all other users in Settings > Users. Reset = delete users.json. Watermark moved to a fixed bottom-right pill (also on login page).

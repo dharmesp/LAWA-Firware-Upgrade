@@ -316,7 +316,7 @@ function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
 <td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
-<td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div></td>
+<td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td class=btns style="white-space:nowrap"></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
@@ -346,7 +346,9 @@ setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m]
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
  setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
- setH(q('.cl'),['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at?'':'<span class="ck'+(p.ris_error?' bad':'')+'" data-a="'+p.ris_at+'" data-b="'+(p.ris_busy?1:0)+'"><i></i><u></u></span>');
+ {const k=q('.cl');if(['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at){if(k.firstChild)k.textContent=''}
+ else{let e=k.firstChild;if(!e||!e.classList||!e.classList.contains('ck')){k.textContent='';e=document.createElement('span');e.className='ck';e.innerHTML='<i></i><u></u>';k.append(e)}
+  e.dataset.a=p.ris_at;e.dataset.b=p.ris_busy?1:0;e.classList.toggle('bad',!!p.ris_error)}}
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
  setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'CUCM active <b>'+esc(p.cucm_load||'-')+'</b><br>inactive '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
@@ -369,25 +371,28 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  btn('.s2btns','2'+can2+p.mpp_capable,can2&&p.mpp_capable?[['Migrate to MPP',()=>runStage(p,2),'p']]:[]);
  const cur=(p.active||p.cucm_load||'').toLowerCase(),want=(S.t1||'').toLowerCase();
  let h1='';
- if(s1=='done')h1='<span class=okt>Done</span> - now on '+esc(p.active||p.cucm_load||S.t1)+doneBar();
+ if(s1=='done')h1='<span class=okt>Done</span> - now on '+esc(p.active||p.cucm_load||S.t1);
  else if(s1=='skipped')h1='<span class=okt>Skipped</span> - phone stays on its current firmware';
- else if(run1)h1='<span class=sp></span>Upgrading to '+esc(p.plan[0][1])+' - '+esc(p.detail)+etaBar(p);
+ else if(run1)h1='<span class=sp></span>Upgrading to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip</b>':'Pick a firmware, then Upgrade or Skip';
  else if(['adding','waiting_reg'].includes(st))h1='<span class=lock>Waits until the phone registers</span>';
- setH(q('.s1st'),h1);
+ setH(q('.s1st'),h1);setBar(q('.s1bar'),run1?etaBar(p):s1=='done'?doneBar():'');
  let h2='';
  if(!p.mpp_capable)h2='<span class=lock>No MPP firmware - model not supported by Webex Calling</span>';
- else if(s2=='done')h2='<span class=okt>Done</span> - MPP active'+doneBar();
- else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail)+etaBar(p);
+ else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
+ else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
  else if(!['cancelled','error','done','gone'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped</span>';
- setH(q('.s2st'),h2)}
+ setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
 const doneBar=()=>'<div class="eta full"><i style="width:100%"></i><u>100%</u></div>';
 const etaBar=p=>'<div class="eta" data-s="'+(p.started||0)+'" data-e="'+(p.eta||300)+'"><i></i><u></u></div>';
 function tickEta(){const now=Date.now()/1000;for(const e of document.querySelectorAll('.ck')){const a=+e.dataset.a,b=e.dataset.b=='1',s=Math.max(0,Math.round(now-a));e.classList.toggle('busy',b);e.lastChild.textContent=b?'asking CUCM...':(e.classList.contains('bad')?'CUCM query failed ':'checked ')+(s<2?'just now':s+'s ago')}for(const e of document.querySelectorAll('.eta[data-s]')){const s=+e.dataset.s,E=+e.dataset.e||300,t=Math.max(0,now-s);
  let f=t<E?0.9*(1-Math.pow(1-t/E,1.6)):0.9+0.08*(1-Math.exp(-(t-E)/E));const left=Math.round(E-t);
  e.firstChild.style.width=(f*100).toFixed(1)+'%';e.lastChild.textContent=Math.round(f*100)+'% - '+(left>0?'about '+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+' left':'taking longer than usual')}}
 setInterval(tickEta,1000);
+function setBar(n,h){if(n._h===h)return;n._h=h;const o=n.firstChild;
+ if(o&&o.classList&&o.classList.contains('eta')&&h.includes('eta full')){delete o.dataset.s;o.classList.add('full');o.firstChild.style.width='100%';o.lastChild.textContent='100%';return}
+ n.innerHTML=h;tickEta()}
 function setH(n,h){if(n._h!==h){n._h=h;n.innerHTML=h}}
 function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
  [['Keep going',closeDlg],['Cancel, keep in CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel',{method:'POST'}),p.mac+' cancelled','Cancel failed')}],['Cancel and delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel?cucm_too=true',{method:'POST'}),p.mac+' cancelled and removed from CUCM','Cancel failed')},'p']])}
