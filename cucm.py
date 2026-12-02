@@ -11,8 +11,8 @@ urllib3.disable_warnings()
 # product = AXL product name. mpp=True only where Webex Calling supports the model
 # (7841 needs hardware V04+). fam = regex for firmware load names of that family.
 MODELS = {
-    "7841": dict(product="Cisco 7841", proto="SIP", mpp=True, fam=r"^sip78xx\."),
     "8851": dict(product="Cisco 8851", proto="SIP", mpp=True, fam=r"^sip88xx\."),
+    "7841": dict(product="Cisco 7841", proto="SIP", mpp=True, fam=r"^sip78xx\."),
     "8832": dict(product="Cisco 8832", proto="SIP", mpp=True, fam=r"^sip8832\."),
     "8831": dict(product="Cisco 8831", proto="SIP", mpp=False, fam=r"^sip8831\."),
     "7965": dict(product="Cisco 7965", proto="SCCP", mpp=False, fam=r"^(sccp|sip)45\."),

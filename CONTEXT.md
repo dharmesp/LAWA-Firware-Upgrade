@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (no lines) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.1)
+## Current state (v1.0.2)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,5 +45,6 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.0.2** 8851 (preferred model) listed first and preselected in the model dropdown (order of `MODELS` in cucm.py).
 - **v1.0.1** Fixed JS syntax error in index.html (newline inside string in checkUpdate) that broke the whole page: model dropdown was empty, nothing loaded.
 - **2026-12-02 v1.0.0** Initial build: AXL/RIS/ping/web monitoring, dashboard, settings, MPP stage. IP made CUCM-sourced (not user-entered). Added GitHub self-update (`updater.py`, header button), README, `.gitignore`, venv + `run.bat`. Pushed to GitHub. Added this CONTEXT.md.
