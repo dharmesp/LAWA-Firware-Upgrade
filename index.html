@@ -124,7 +124,7 @@ function chips(p){const hasMpp=p.plan.some(x=>x[0]=='mpp'),hasS1=p.plan.some(x=>
  return STAGES.map((s,i)=>(i==2&&p.plan.length&&!hasS1)||(i==3&&p.plan.length&&!hasMpp)?'':`<span class="chip ${i<cur?'done':i==cur?'cur':''}">${s}</span>`).join('')}
 async function refreshIp(mac,tr){const b=tr.querySelector('.rip');b.disabled=true;b.innerHTML='<span class=sp></span>Asking CUCM...';
  const r=await act(()=>api('/api/phones/'+mac+'/refresh',{method:'POST'}),null,'Refresh failed');b.disabled=false;b.innerHTML='&#8635; Refresh IP';
- if(!r)return;if(r.found&&r.ip)toast('CUCM: '+r.status+', IP '+r.ip+(r.ping?' (ping OK)':' (no ping yet)'),'ok');
+ if(!r)return;if(r.found&&r.ip)dialog('CUCM reports an IP','Status: <b>'+esc(r.status)+'</b><br>IP: <b>'+esc(r.ip)+'</b><br>Ping: '+(r.ping?'replies':'no reply yet')+' &middot; Phone web: '+(r.web?'reachable':'not reachable yet'),[['OK',closeDlg,'p']]);
  else dialog('No IP from CUCM yet',r.found?'CUCM knows this phone but reports <b>'+esc(r.status)+'</b> with no IP.':'CUCM has no registration for this phone yet.',[['OK',closeDlg,'p']].concat([]))}
 function setT(n,t){t=t||'';if(n.textContent!==t){const first=n.textContent==='';n.textContent=t;if(!first||t){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}}
 setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m],a=tr.querySelector('.age');if(tr._chk){const s=Math.max(0,Math.round(now-tr._chk));a.textContent='checked '+(s<2?'just now':s+'s ago')}else a.textContent=''}},1000);
@@ -149,7 +149,7 @@ function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and 
 async function submit(mac){return act(()=>api('/api/phones/'+mac+'/submit',{method:'POST',body:JSON.stringify(sel[mac])}),'Submitted '+mac,'Cannot submit '+mac)}
 async function submitAll(){const m=Object.keys(rows).filter(x=>phoneState[x]=='ready');if(!m.length){dialog('Submit all','No phones are ready yet. A phone is ready once it has registered with CUCM.',[['OK',closeDlg,'p']]);return}for(const x of m)await submit(x)}
 let phoneState={};
-function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;upd(p)}
+function render(list){const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}
  for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;el('toasts').append(t);setTimeout(()=>t.remove(),4000)}
 async function act(fn,okMsg,failTitle){try{const r=await fn();if(okMsg)toast(okMsg,'ok');return r}catch(e){dialog(failTitle||'Action failed','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}}

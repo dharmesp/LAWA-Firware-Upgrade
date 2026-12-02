@@ -442,9 +442,12 @@ async def observe(p, ris):
     if r:
         p["reg"] = r["status"]
         p["cucm_load"] = r["load"] or p["cucm_load"]
-        if r["ip"] and r["status"] == "Registered":
+        if r.get("inactive") and not p["inactive"]:
+            p["inactive"] = r["inactive"]
+        if r["ip"] and r["ip"] not in ("0.0.0.0", "::") and r["status"] != "Unknown":
+            # take the IP whatever the status (Registered, PartiallyRegistered, Rejected...) so ping/web can start
             if p["ip"] != r["ip"]:
-                log(p, f"IP {r['ip']} reported by CUCM" + (f" (was {p['ip']})" if p["ip"] else ""))
+                log(p, f"IP {r['ip']} reported by CUCM (status {r['status']})" + (f" (was {p['ip']})" if p["ip"] else ""))
                 p["ip_at"] = time.time()
             p["ip"] = r["ip"]
     if not p["ip"]:          # IP is unknown until CUCM reports it at registration

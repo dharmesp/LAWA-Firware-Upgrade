@@ -195,7 +195,8 @@ class Cucm:
         for e in root.iter():
             if lname(e.tag) == "item" and find_text(e, "Name").startswith("SEP") and find_text(e, "Status"):
                 out[find_text(e, "Name")] = dict(
-                    status=find_text(e, "Status"), ip=find_text(e, "IP"), load=find_text(e, "LoadID"))
+                    status=find_text(e, "Status"), ip=find_text(e, "IP"),
+                    load=find_text(e, "ActiveLoadID") or find_text(e, "LoadID"), inactive=find_text(e, "InactiveLoadID"))
         return out
 
     # ---- TFTP ----
