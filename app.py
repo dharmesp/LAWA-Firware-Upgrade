@@ -1,4 +1,10 @@
 """Phone firmware upgrade dashboard: FastAPI backend + monitor loop."""
+try:  # use the Windows certificate store so corporate SSL inspection (proxy CA) is trusted
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 import asyncio
 import json
 import os

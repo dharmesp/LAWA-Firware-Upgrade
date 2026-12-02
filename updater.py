@@ -1,4 +1,10 @@
 """Self-update from GitHub: download the repo zip, overwrite app files, restart."""
+try:  # use the Windows certificate store so corporate SSL inspection (proxy CA) is trusted
+    import truststore
+    truststore.inject_into_ssl()
+except Exception:
+    pass
+
 import io
 import os
 import subprocess
