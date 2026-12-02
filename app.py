@@ -320,7 +320,7 @@ async def add_phone(body: AddIn):
                                  "Remove it in CUCM first if you want the app to manage it.")
     p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
              state="adding", reg="Unknown", cucm_load="", active="", inactive="", ping=False, web=False,
-             cucm_inactive="", t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
+             cucm_inactive="", s1="pending", s2="pending", t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
              preexisting=False, started=0, reset_at=0, saw_down=False, added=time.time())
     phones[mac] = p
     save_phones()
@@ -340,47 +340,94 @@ async def do_add(p, c):
     save_phones()
 
 
-class SubmitIn(BaseModel):
-    t1: str = ""
-    t2: str = ""
+class StageIn(BaseModel):
+    target: str = ""
 
 
-@app.post("/api/phones/{mac}/submit")
-async def submit(mac: str, body: SubmitIn):
+def get_phone(mac):
     p = phones.get(mac)
     if not p:
         raise HTTPException(404)
-    plan = []
-    if body.t1.strip():
-        plan.append(("stage1", body.t1.strip()))
-    if body.t2.strip():
-        if not p["mpp_capable"]:
-            raise HTTPException(400, "This model has no MPP / Webex Calling support")
-        plan.append(("mpp", body.t2.strip()))
-    if not plan:
-        raise HTTPException(400, "Choose a Stage 2 (MPP) firmware, or a Stage 1 firmware - both cannot be skipped")
-    p.update(t1=body.t1.strip(), t2=body.t2.strip(), plan=plan, step=0, error="")
-    log(p, f"Submitted plan: {' -> '.join(t for _, t in plan)}")
-    start_step(p)
     return p
 
 
+def begin(p, kind, target):
+    """Start one stage (stage1 = CUCM firmware, mpp = Stage 2)."""
+    p.update(plan=[(kind, target)], step=0, error="")
+    p["s1" if kind == "stage1" else "s2"] = "running"
+    p["t1" if kind == "stage1" else "t2"] = target
+    log(p, f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'} started: {target}")
+    start_step(p)
+
+
+@app.post("/api/phones/{mac}/stage1")
+async def stage1(mac: str, body: StageIn):
+    p = get_phone(mac)
+    if p["state"] != "ready":
+        raise HTTPException(409, "Stage 1 is only available once the phone is registered (state: %s)" % p["state"])
+    if not body.target.strip():
+        raise HTTPException(400, "Choose a CUCM firmware, or use Skip Stage 1")
+    begin(p, "stage1", body.target.strip())
+    return p
+
+
+@app.post("/api/phones/{mac}/stage1/skip")
+async def stage1_skip(mac: str):
+    p = get_phone(mac)
+    if p["state"] != "ready":
+        raise HTTPException(409, "Stage 1 can only be skipped once the phone is registered")
+    p["s1"] = "skipped"
+    log(p, f"Stage 1 skipped (phone already on {p['active'] or p['cucm_load'] or 'its current firmware'})")
+    after_stage1(p)
+    return p
+
+
+@app.post("/api/phones/{mac}/stage2")
+async def stage2(mac: str, body: StageIn):
+    p = get_phone(mac)
+    if not p["mpp_capable"]:
+        raise HTTPException(400, "This model has no MPP / Webex Calling support")
+    if p["state"] != "stage2_ready":
+        raise HTTPException(409, "Stage 2 unlocks after Stage 1 is done (or skipped) and the phone is back online")
+    if not body.target.strip():
+        raise HTTPException(400, "Choose an MPP firmware")
+    begin(p, "mpp", body.target.strip())
+    return p
+
+
+def after_stage1(p):
+    """Stage 1 finished or skipped: unlock Stage 2 (MPP models) or wrap up."""
+    p.update(plan=[], step=0, phase="", error="")
+    if p["mpp_capable"]:
+        p.update(state="stage2_ready", detail="Stage 1 done - choose the MPP firmware for Stage 2")
+    else:
+        asyncio.create_task(finish(p, cucm()))
+    save_phones()
+
+
+def complete_step(p):
+    kind = p["plan"][p["step"]][0] if p["plan"] else ""
+    p["plan"], p["step"], p["phase"] = [], 0, ""
+    if kind == "stage1":
+        p["s1"] = "done"
+        after_stage1(p)
+    else:
+        p["s2"] = "done"
+        asyncio.create_task(finish(p, cucm()))
+
+
 def start_step(p):
-    """Skip steps already satisfied, else kick off the AXL apply for the current step."""
+    """Push the load for the current stage to CUCM (unless the phone is already on it)."""
     c = cucm()
-    while p["step"] < len(p["plan"]):
-        kind, target = p["plan"][p["step"]]
-        cur = p["active"] or p["cucm_load"]
-        if load_match(cur, target):
-            log(p, f"Step {p['step'] + 1} ({kind}) already on {target} - skipping")
-            p["step"] += 1
-            continue
-        p.update(state="upgrading", phase="apply", started=time.time(), saw_down=False, error="",
-                 detail=f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'}: applying {target}")
-        asyncio.create_task(do_apply(p, c, kind, target))
-        save_phones()
+    kind, target = p["plan"][p["step"]]
+    if kind == "stage1" and load_match(p["active"] or p["cucm_load"], target):
+        log(p, f"Already on {target} - nothing to upgrade")
+        complete_step(p)
         return
-    asyncio.create_task(finish(p, c))
+    p.update(state="upgrading", phase="apply", started=time.time(), saw_down=False, error="",
+             detail=f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'}: applying {target}")
+    asyncio.create_task(do_apply(p, c, kind, target))
+    save_phones()
 
 
 async def do_apply(p, c, kind, target):
@@ -403,7 +450,7 @@ async def do_apply(p, c, kind, target):
 
 async def finish(p, c):
     p["phase"] = ""
-    mpp_done = any(k == "mpp" for k, _ in p["plan"])
+    mpp_done = p.get("s2") == "done"
     if mpp_done and settings["auto_delete"] and not p["preexisting"]:
         try:
             await asyncio.to_thread(axl_call, c.remove_phone, p["name"])
@@ -429,8 +476,12 @@ async def retry(mac: str):
     if not p:
         raise HTTPException(404)
     p["error"] = ""
-    if p["plan"] and p["step"] < len(p["plan"]):
+    if p["plan"]:
         start_step(p)
+    elif p["s1"] == "done" or p["s1"] == "skipped":
+        p.update(state="stage2_ready" if p["mpp_capable"] else "done", detail="Choose the MPP firmware for Stage 2")
+    elif p["reg"] == "Registered" and any("Registered (load" in l for l in p["log"]):
+        p.update(state="ready", detail="Registered - run Stage 1 (CUCM firmware) or skip it")
     elif not any("Added to CUCM" in l or "already existed" in l for l in p["log"]):
         p.update(state="adding", detail="Adding to CUCM...")
         asyncio.create_task(do_add(p, cucm()))
@@ -583,7 +634,7 @@ def evaluate(p):
     """State machine, run once per tick after observation."""
     if p["state"] == "waiting_reg":
         if p["reg"] == "Registered":
-            p["state"], p["detail"] = "ready", "Registered - choose firmware and submit"
+            p["state"], p["detail"] = "ready", "Registered - run Stage 1 (CUCM firmware) or skip it"
             log(p, f"Registered (load {p['cucm_load'] or '?'})")
         elif p.get("ris_error"):
             p["detail"] = "Cannot ask CUCM for registration: " + p["ris_error"]
@@ -620,8 +671,7 @@ def evaluate(p):
             done = True
     if done:
         log(p, f"{label} complete: {p['active'] or p['cucm_load']}")
-        p["step"] += 1
-        start_step(p)
+        complete_step(p)
     elif elapsed > STEP_TIMEOUT:
         p.update(state="error", error=f"{label} timed out after {STEP_TIMEOUT // 60} min", detail="Timed out")
         log(p, p["error"])
@@ -631,7 +681,7 @@ async def monitor():
     ris, ris_t = {}, 0.0
     while True:
         try:
-            live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "upgrading", "error")]
+            live = [p for p in phones.values() if p["state"] in ("waiting_reg", "ready", "stage2_ready", "upgrading", "error")]
             if live and settings["host"]:
                 if time.time() - ris_t >= RIS_EVERY:
                     ris_t = time.time()

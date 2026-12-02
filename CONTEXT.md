@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.0.24)
+## Current state (v1.1.0)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -18,7 +18,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 | `settings.json`, `phones.json` | Runtime data, gitignored (password stored in plain text locally) |
 
 ### Flow / state machine (`state` field)
-`adding` -> `waiting_reg` -> `ready` (user picks Stage 1 + MPP load, Submit) -> `upgrading` (phase `apply` = AXL set load + hard reset; phase `verify` = watch ping/web/RIS) -> next step -> `done`; `error` with Retry.
+`adding` -> `waiting_reg` -> `ready` (Stage 1 available: pick CUCM firmware + Upgrade, or Skip Stage 1) -> `upgrading` (stage1; AXL set load + hard reset, then verify) -> `stage2_ready` (phone back with IP + new version; MPP models only) -> `upgrading` (mpp) -> `done` (phone deleted from CUCM). `error` has Retry; `cancelled` via Cancel. Per-phone `s1`/`s2` = pending|running|done|skipped. Endpoints: POST /api/phones/{mac}/stage1, /stage1/skip, /stage2 (body {target}). Non-MPP models finish after Stage 1.
 - User supplies only **MAC + model**. Phone IP comes from RIS once Registered; ping/web only start then; IP follows DHCP changes on re-registration.
 - Stage 1 done = RIS Registered with LoadID == target (or web active load matches after 90s). MPP done = web active load matches / contains "MPP" after phone went down, or fallback after 6 min.
 - After MPP: `removePhone` unless phone pre-existed in CUCM (never auto-deleted).
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.1.0** Guided two-stage flow: separate "Stage 1 - CUCM firmware" and "Stage 2 - MPP firmware" columns, each with its own dropdown and button(s) (Upgrade to this firmware / Skip Stage 1 / Migrate to MPP). Stage 2 stays locked until Stage 1 is done or skipped AND the phone is back registered with IP and new version. Replaced /api/phones/{mac}/submit. Top buttons: "Stage 1: upgrade all ready", "Stage 2: migrate all ready". Tested with mocked backend flow and a fake-DOM smoke test of 12 row states (scratchpad smoke.js, run with VS Code node).
 - **v1.0.24** SSH is used once: firmware list from `file list tftp *.loads` saved to ssh_loads.json (gitignored, kept across updates/restarts), reused for all dropdowns, page loads and phone adds. Refetched only via "Refresh firmware list from CUCM" button (POST /api/loads/refresh-ssh) or when SSH host/user/password or CUCM host change; failures are not retried for 5 min. Settings shows when the list was fetched.
 - **v1.0.23** Layout: header row was given the 112px row height (big gap above first phone) - height now only on tbody rows; shorter dropdown placeholders. Phone version cleaned to the load name (root@sip88xx.x -> sip88xx.x) via phonepage.clean(). Headless Chrome screenshots do not work in this environment.
 - **v1.0.22** Skip Stage 1: Stage 1 dropdown first option "Skip Stage 1 (already on correct firmware)"; hint text under targets ("Stage 1 will be skipped" / "already on this firmware"); backend already skips satisfied steps. Separate "CUCM SSH login" Settings card (ssh_host, ssh_user, ssh_password, own "Save & test SSH" button -> POST /api/settings/test-ssh); SSH host defaults to the publisher.
