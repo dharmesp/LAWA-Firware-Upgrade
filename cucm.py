@@ -4,6 +4,7 @@ import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape as esc
 
 import requests
+from phonepage import phone_web, phone_web_text  # noqa: F401 (re-exported)
 import urllib3
 
 urllib3.disable_warnings()
@@ -194,11 +195,17 @@ class Cucm:
         root = self._post(f"https://{self.host}:8443/realtimeservice2/services/RISService70", env,
                           '"http://schemas.cisco.com/ast/soap/action/#RisPort#SelectCmDevice"', timeout=20)
         out = {}
+        rank = {"Registered": 3, "PartiallyRegistered": 2, "UnRegistered": 1, "Rejected": 1}
         for e in root.iter():
             if lname(e.tag) == "item" and find_text(e, "Name").startswith("SEP") and find_text(e, "Status"):
-                out[find_text(e, "Name")] = dict(
-                    status=find_text(e, "Status"), ip=find_text(e, "IP"),
-                    load=find_text(e, "ActiveLoadID") or find_text(e, "LoadID"), inactive=find_text(e, "InactiveLoadID"))
+                rec = dict(status=find_text(e, "Status"), ip=find_text(e, "IP"),
+                           load=find_text(e, "ActiveLoadID") or find_text(e, "LoadID"),
+                           inactive=find_text(e, "InactiveLoadID"), node=find_text(e, "NodeName"))
+                name = find_text(e, "Name")
+                # a phone can be listed on several CUCM nodes; keep the best (Registered) entry
+                old = out.get(name)
+                if not old or (rank.get(rec["status"], 0), bool(rec["ip"])) > (rank.get(old["status"], 0), bool(old["ip"])):
+                    out[name] = rec
         return out
 
     # ---- TFTP ----
@@ -222,43 +229,3 @@ class Cucm:
             except requests.RequestException:
                 pass
         return False
-
-
-# ---- phone web page ----
-def _tokens(html):
-    t = re.sub(r"(?is)<(script|style).*?</\1>", " ", html)
-    t = re.sub(r"<[^>]+>", "\n", t)
-    t = t.replace("&nbsp;", " ")
-    return [x.strip() for x in t.split("\n") if x.strip()]
-
-
-def _after(tokens, labels):
-    for i, tk in enumerate(tokens):
-        if tk.lower().rstrip(":") in labels and i + 1 < len(tokens):
-            return tokens[i + 1]
-    return ""
-
-
-def phone_web(ip):
-    """Returns dict(active, inactive, version) or None if the web server is not answering."""
-    for scheme in ("http", "https"):
-        for path in ("DeviceInformation", ""):
-            try:
-                r = requests.get(f"{scheme}://{ip}/{path}", timeout=3, verify=False)
-            except requests.RequestException:
-                continue
-            if not r.ok:
-                continue
-            tk = _tokens(r.text)
-            active = _after(tk, {"active load id", "load id"})
-            inactive = _after(tk, {"inactive load id"})
-            version = _after(tk, {"software version"})
-            if not active and version:
-                active = version
-            if not active:
-                m = re.search(r"(?i)\b(sip[\w]*\.[\w.\-]*mpp[\w.\-]*)", r.text)
-                if m:
-                    active = m.group(1)
-            if active or inactive or version:
-                return dict(active=active, inactive=inactive, version=version)
-    return None

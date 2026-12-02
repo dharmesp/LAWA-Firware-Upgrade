@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel
 
 import updater
-from cucm import MODELS, AxlError, Cucm, phone_web
+from cucm import MODELS, AxlError, Cucm, phone_web, phone_web_text
 
 BASE = Path(__file__).parent
 SETTINGS_F = BASE / "settings.json"
@@ -235,7 +235,7 @@ async def add_phone(body: AddIn):
                                  "Remove it in CUCM first if you want the app to manage it.")
     p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
              state="adding", reg="Unknown", cucm_load="", active="", inactive="", ping=False, web=False,
-             t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
+             cucm_inactive="", t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
              preexisting=False, started=0, reset_at=0, saw_down=False, added=time.time())
     phones[mac] = p
     save_phones()
@@ -383,6 +383,14 @@ async def refresh(mac: str):
     return dict(found=bool(r), status=r["status"] if r else "", ip=r["ip"] if r else "", ping=p["ping"], web=p["web"])
 
 
+@app.get("/api/phones/{mac}/web-raw")
+async def web_raw(mac: str):
+    p = phones.get(mac)
+    if not p or not p["ip"]:
+        raise HTTPException(404, "No IP known for this phone yet")
+    return dict(text=await asyncio.to_thread(phone_web_text, p["ip"]))
+
+
 @app.get("/api/phones/{mac}/ris-raw")
 async def ris_raw(mac: str):
     """Raw RIS answer for one phone - for diagnosing 'no IP' problems."""
@@ -456,8 +464,7 @@ async def observe(p, ris):
     if r:
         p["reg"] = r["status"]
         p["cucm_load"] = r["load"] or p["cucm_load"]
-        if r.get("inactive") and not p["inactive"]:
-            p["inactive"] = r["inactive"]
+        p["cucm_inactive"] = r.get("inactive") or ""
         if r["ip"] and r["ip"] not in ("0.0.0.0", "::") and r["status"] != "Unknown":
             # take the IP whatever the status (Registered, PartiallyRegistered, Rejected...) so ping/web can start
             if p["ip"] != r["ip"]:
@@ -473,14 +480,16 @@ async def observe(p, ris):
         log(p, "Ping replies" if p["ping"] else "Ping lost")
     p["checked"] = time.time()
     if p["ping"]:
-        w = await asyncio.to_thread(phone_web, p["ip"])
+        w, diag = await asyncio.to_thread(phone_web, p["ip"])
+        p["web_fail"] = 0 if w else p.get("web_fail", 0) + 1
+        p["web_diag"] = "" if w or p["web_fail"] < 3 else diag
         if bool(w) != p["web"]:
             log(p, "Phone web page reachable" if w else "Phone web page not reachable")
         p["web"] = bool(w)
         if w:
             if not p["active"]:
                 log(p, f"Firmware read from phone: {w['active']}" + (f" (inactive {w['inactive']})" if w["inactive"] else ""))
-            p["active"], p["inactive"] = w["active"] or p["active"], w["inactive"]
+            p["active"] = w["active"] or p["active"]   # phone web page = active version only
     else:
         p["web"] = False
 
@@ -510,7 +519,7 @@ def evaluate(p):
         p["detail"] = f"{label}: phone offline (rebooting/flashing)"
     elif not p["web"]:
         p["detail"] = f"{label}: phone answers ping, web not up yet"
-    elif load_match(p["inactive"], target) and not load_match(p["active"], target):
+    elif load_match(p.get("cucm_inactive"), target) and not load_match(p["active"] or p["cucm_load"], target):
         p["detail"] = f"{label}: {target} downloaded, activating"
     else:
         p["detail"] = f"{label}: phone up, verifying load"
