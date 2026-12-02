@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.1.0)
+## Current state (v1.1.1)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.1.1** Removed horizontal scroll bar: table min-width (1560px) dropped, columns now percentage widths (8/11/7/13/17/17/19/8), overflow-x hidden, smaller table fonts/buttons. User does not want scroll bars - keep the table fitting the window.
 - **v1.1.0** Guided two-stage flow: separate "Stage 1 - CUCM firmware" and "Stage 2 - MPP firmware" columns, each with its own dropdown and button(s) (Upgrade to this firmware / Skip Stage 1 / Migrate to MPP). Stage 2 stays locked until Stage 1 is done or skipped AND the phone is back registered with IP and new version. Replaced /api/phones/{mac}/submit. Top buttons: "Stage 1: upgrade all ready", "Stage 2: migrate all ready". Tested with mocked backend flow and a fake-DOM smoke test of 12 row states (scratchpad smoke.js, run with VS Code node).
 - **v1.0.24** SSH is used once: firmware list from `file list tftp *.loads` saved to ssh_loads.json (gitignored, kept across updates/restarts), reused for all dropdowns, page loads and phone adds. Refetched only via "Refresh firmware list from CUCM" button (POST /api/loads/refresh-ssh) or when SSH host/user/password or CUCM host change; failures are not retried for 5 min. Settings shows when the list was fetched.
 - **v1.0.23** Layout: header row was given the 112px row height (big gap above first phone) - height now only on tbody rows; shorter dropdown placeholders. Phone version cleaned to the load name (root@sip88xx.x -> sip88xx.x) via phonepage.clean(). Headless Chrome screenshots do not work in this environment.

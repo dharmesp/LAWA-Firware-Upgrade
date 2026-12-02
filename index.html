@@ -10,7 +10,7 @@ input,select,textarea{font:inherit;padding:6px 8px;border:1px solid var(--bd);bo
 button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid var(--bd);background:#fff;cursor:pointer}
 button.p{background:var(--pri);color:#fff;border-color:var(--pri)}button:disabled{opacity:.5;cursor:default}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-table{width:100%;border-collapse:collapse;background:var(--card);table-layout:fixed;min-width:1560px}.tw{overflow-x:auto}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
+table{width:100%;border-collapse:collapse;background:var(--card);table-layout:fixed;}.tw{overflow:visible}html,body{overflow-x:hidden}table td,table th{font-size:12px;padding:6px}td button{padding:3px 8px;font-size:12px}td select{font-size:12px;padding:4px}th,td{padding:8px;border-bottom:1px solid var(--bd);text-align:left;vertical-align:top}
 th{font-size:12px;color:var(--mut);text-transform:uppercase}td small,.mut{color:var(--mut);font-size:12px}
 .b{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;color:#fff;background:#6b7280}
 .b.ok{background:var(--ok)}.b.warn{background:var(--warn)}.b.bad{background:var(--bad)}.b.pri{background:var(--pri)}
@@ -46,7 +46,7 @@ td input,td select{width:100%;margin-bottom:3px;display:block}td{overflow-wrap:a
   <div class="mut" style="margin-top:6px">Phone is added to CUCM with line 1 assigned and web access on. Set the phone to this CUCM (DHCP option 150), power it on, and it will register.</div>
  </div>
  <div class="bar" style="margin-bottom:8px"><button class="p" onclick="runAll(1)">Stage 1: upgrade all ready</button><button class="p" onclick="runAll(2)">Stage 2: migrate all ready</button><span class="mut">Phones are monitored in parallel (CUCM RIS + ping + phone web page every 4s).</span></div>
- <div class="tw"><table><colgroup><col style="width:125px"><col style="width:170px"><col style="width:105px"><col style="width:215px"><col style="width:255px"><col style="width:255px"><col style="width:auto"><col style="width:120px"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="tw"><table><colgroup><col style="width:8%"><col style="width:11%"><col style="width:7%"><col style="width:13%"><col style="width:17%"><col style="width:17%"><col style="width:19%"><col style="width:8%"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut">No phones yet.</p>
 </section>
 <section id="s" class="hid">
