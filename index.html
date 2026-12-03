@@ -424,7 +424,7 @@ function tickClock(){const p=fmtT(Date.now()/1000).split(' : ');p[0]=['Sun','Mon
 tickClock();setInterval(tickClock,1000);
 /* sign-in background: a different scene on every visit, then slow cross-fades */
 function loginScene(i){document.getElementById('login').setAttribute('data-sc',i);for(const x of document.querySelectorAll('.bgx .sc'))x.classList.toggle('on',x.classList.contains('s'+i))}
-try{const n=6;let cur=Math.floor(Math.random()*n);loginScene(cur);if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))let tk=0;setInterval(()=>{if(el('login').classList.contains('hid')&&++tk%4)return;let j;do{j=Math.floor(Math.random()*n)}while(j==cur);cur=j;loginScene(cur)},12000)}catch(e){}
+try{const n=6;let cur=Math.floor(Math.random()*n);loginScene(cur);let tk=0;if(!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches))setInterval(()=>{if(el('login').classList.contains('hid')&&++tk%4)return;let j;do{j=Math.floor(Math.random()*n)}while(j==cur);cur=j;loginScene(cur)},12000)}catch(e){}
 let users=[],me=null,started=false;
 function renderNet(){const n=settings.net||{};const urls=[location.protocol+'//'+n.hostname+':'+n.port].concat((n.ips||[]).map(i=>location.protocol+'//'+i+':'+n.port));
  el('netinfo').innerHTML='The app listens on <b>all network interfaces</b>, port '+esc(n.port)+'. Your team can open: '+urls.map(u=>'<b>'+esc(u)+'</b>').join(' or ')+'. Your address as seen by the app: <b>'+esc(n.your_ip||'?')+'</b>.';
