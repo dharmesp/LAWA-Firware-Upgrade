@@ -93,14 +93,14 @@ def apply():
     return done
 
 
-def restart(port, https=False):
+def restart(port, https=False, host="0.0.0.0"):
     """Start a replacement server after this one has released the port, then exit."""
     flags = 0x08000000 | 0x00000008 if os.name == "nt" else 0   # no window | detached
     ssl = ""
     if https and (BASE / "certs" / "server.crt").exists():
         ssl = f',"--ssl-keyfile",r"{BASE / "certs" / "server.key"}","--ssl-certfile",r"{BASE / "certs" / "server.crt"}"'
     cmd = (f'import time,subprocess,sys;time.sleep(2);'
-           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","127.0.0.1","--port","{port}","--timeout-graceful-shutdown","3"{ssl}],cwd=r"{BASE}")')
+           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","{host}","--port","{port}","--timeout-graceful-shutdown","3"{ssl}],cwd=r"{BASE}")')
     subprocess.Popen([sys.executable, "-c", cmd], cwd=str(BASE), creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     os._exit(0)

@@ -281,6 +281,13 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   <div class="mut hint" style="margin:8px 0 0">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</div>
  </div>
 
+ <div class="card"><h3>Network access <span class="tag">firewall</span></h3>
+  <div id="netinfo" class="mut hint"></div>
+  <textarea id="s_allowed_ips" rows="5" placeholder="One per line, for example:&#10;10.20.30.0/24&#10;10.20.40.15&#10;10.20.50.10-10.20.50.40   # team lab" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
+  <div class="bar" style="margin-top:8px"><button onclick="addMyIp()" id="btnmyip">Add my address</button><span id="allowmsg" class="mut"></span></div>
+  <div class="mut hint" style="margin:8px 0 0">Only these addresses can open the app (sign-in page included); everyone else gets "Access denied" and is written to the Audit log. <b>Empty = no restriction.</b> This PC (127.0.0.1) is always allowed. Save with the button at the bottom.</div>
+ </div>
+
  <div class="card"><h3>Users <span class="tag">local accounts</span></h3>
   <div class="mut hint">Admins can open Settings and manage users; regular users only use the dashboard. A new user (or a password you reset) gets a temporary password and must choose their own at first sign-in.</div>
   <div id="ulist"></div>
@@ -299,8 +306,8 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
 function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit()}
-const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads'];
-async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
+const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads','allowed_ips'];
+async function loadSettings(){settings=await api('/api/settings');renderNet();for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
  el('s_ssh_password').placeholder=settings.has_ssh_password?'(saved)':'password';el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
  for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).replaceChildren();for(const m in models){const i=document.createElement('input');i.id=pre+m;i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
@@ -320,7 +327,7 @@ async function testSettings(){await saveSettings();const c=el('testcard'),o=el('
 let auditRows=[];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtT(sec){const d=new Date(sec*1000),p=n=>String(n).padStart(2,'0');let h=d.getHours();const ap=h>=12?'PM':'AM';h=h%12||12;return p(d.getDate())+'-'+MON[d.getMonth()]+'-'+String(d.getFullYear()).slice(-2)+' : '+p(h)+':'+p(d.getMinutes())+' '+ap}
-const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr']};
+const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],denied:['Blocked IP','bad','usr'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr']};
 async function loadAudit(){try{auditRows=await api('/api/audit?limit='+el('alim').value)}catch(e){toast(e.message,'bad');return}renderAudit()}
 function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').value;let last='',h='';let n=0;
  for(const r of auditRows){const m=AEV[r.ev]||[r.ev,'',''];if(g&&m[2]!=g)continue;
@@ -330,12 +337,17 @@ function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').va
  el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+' of '+auditRows.length+' events'}
 setInterval(()=>{if(!el('a').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
 let users=[],me=null,started=false;
+function renderNet(){const n=settings.net||{};const urls=[location.protocol+'//'+n.hostname+':'+n.port].concat((n.ips||[]).map(i=>location.protocol+'//'+i+':'+n.port));
+ el('netinfo').innerHTML='The app listens on <b>all network interfaces</b>, port '+esc(n.port)+'. Your team can open: '+urls.map(u=>'<b>'+esc(u)+'</b>').join(' or ')+'. Your address as seen by the app: <b>'+esc(n.your_ip||'?')+'</b>.';
+ el('btnmyip').textContent='Add my address ('+(n.your_ip||'?')+')'}
+function addMyIp(){const ip=(settings.net||{}).your_ip;if(!ip)return;const t=el('s_allowed_ips');const have=t.value.split(/\n/).map(l=>l.split('#')[0].trim());if(!have.includes(ip))t.value=(t.value.trim()?t.value.replace(/\s+$/,'')+'\n':'')+ip+'   # me';el('allowmsg').textContent='Added - click Save settings'}
 function renderGlance(){const s=settings||{},i=s.ssh_loads||{};
  const t=(c,k,v,sub)=>`<div class="tile ${c}"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`;
  el('glance').innerHTML=[
   t(s.host&&s.username&&s.has_password?'ok':'warn','CUCM',s.host||'Not configured',s.host?('AXL '+(s.username||'?')+' - v'+(s.axl_version||'')+(s.has_password?' - password saved':' - no password')):'Enter the publisher and AXL login'),
   t(i.count?'ok':'warn','Firmware list',i.count?i.count+' loads':'Not loaded',i.count?'fetched '+new Date(i.fetched*1000).toLocaleString():'Use Save & test SSH below'),
   t(s.devicePoolName&&s.commonPhoneConfigName?'ok':'bad','Phone defaults',s.devicePoolName||'-',(s.commonPhoneConfigName||'-')+' - DN '+(s.assign_line!==false?(s.line_dn||'-'):'none')),
+  t(((s.allowed_ips||'').split(/\n/).some(l=>l.split('#')[0].trim()))?'ok':'warn','Network access',((s.allowed_ips||'').split(/\n/).filter(l=>l.split('#')[0].trim()).length||'Any address'),(((s.allowed_ips||'').split(/\n/).some(l=>l.split('#')[0].trim()))?'allowed entries - others are blocked':'no IP restriction (set an allow-list below)')),
   t('info','Users',users.length+' account'+(users.length==1?'':'s'),users.filter(u=>u.role=='admin').length+' admin - you are '+(me?me.username:'?'))].join('')}
 async function loadUsers(){try{users=await api('/api/users')}catch{users=[]}renderUsers();renderGlance()}
 function renderUsers(){el('ulist').innerHTML=users.map((u,i)=>`<div class="urow"><span class="av">${esc(u.username.slice(0,2).toUpperCase())}</span><b>${esc(u.username)}</b>${me&&u.username==me.username?'<span class="tag">you</span>':''}${u.temp_password?'<span class="tag" title="Has not chosen their own password yet">temp password</span>':''}<span class="grow"></span>

@@ -1,15 +1,17 @@
 """Phone firmware upgrade dashboard: FastAPI backend + monitor loop."""
 import asyncio
+import ipaddress
 import json
 import os
 import re
+import socket
 import sys
 import threading
 import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
 import audit
@@ -41,7 +43,7 @@ DEFAULT_SETTINGS = dict(
     devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
     button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
     callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", ssh_host="", ssh_user="", ssh_password="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
-    mpp_loads={}, extra_loads="",
+    mpp_loads={}, extra_loads="", allowed_ips="",
 )
 
 app = FastAPI()
@@ -63,6 +65,64 @@ async def guard(request: Request, call_next):
         if path.startswith(ADMIN_ONLY) and me["role"] != "admin":
             return JSONResponse({"detail": "Administrator access required"}, status_code=403)
         request.state.me = me
+    return await call_next(request)
+
+
+# ---------------- IP allow-list ("little firewall") ----------------
+def parse_allow(text, strict=True):
+    """One entry per line: 10.1.2.3, 10.1.2.0/24 or 10.1.2.10-10.1.2.50 (# comments allowed)."""
+    rules = []
+    for n, line in enumerate((text or "").splitlines(), 1):
+        t = line.split("#", 1)[0].strip()
+        if not t:
+            continue
+        try:
+            if "-" in t:
+                a, b = (ipaddress.ip_address(x.strip()) for x in t.split("-", 1))
+                if a.version != b.version or int(a) > int(b):
+                    raise ValueError
+                rules.append((a, b))
+            else:
+                net = ipaddress.ip_network(t, strict=False)
+                rules.append((net.network_address, net.broadcast_address))
+        except ValueError:
+            if strict:
+                raise ValueError(f"Line {n}: '{t}' is not an IP address, a network like 10.1.2.0/24, or a range like 10.1.2.10-10.1.2.50")
+    return rules
+
+
+_allow_cache = ["", []]
+
+
+def ip_allowed(host, text=None):
+    text = settings.get("allowed_ips", "") if text is None else text
+    if _allow_cache[0] != text:
+        _allow_cache[:] = [text, parse_allow(text, strict=False)]
+    rules = _allow_cache[1]
+    if not rules:
+        return True                                   # empty list = no restriction
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if getattr(ip, "ipv4_mapped", None):
+        ip = ip.ipv4_mapped
+    if ip.is_loopback:
+        return True                                   # this PC can always get in
+    return any(a.version == ip.version and int(a) <= int(ip) <= int(b) for a, b in rules)
+
+
+_denied_seen = {}
+
+
+@app.middleware("http")
+async def ip_gate(request: Request, call_next):
+    host = request.client.host if request.client else ""
+    if not ip_allowed(host):
+        if time.time() - _denied_seen.get(host, 0) > 300:          # one audit line per address per 5 minutes
+            _denied_seen[host] = time.time()
+            audit.add("denied", f"Blocked a connection from {host} (not in the allowed IP list)", user=host)
+        return HTMLResponse("<h2>Access denied</h2><p>Your address (" + host + ") is not allowed to use this application.</p>", status_code=403)
     return await call_next(request)
 
 
@@ -247,9 +307,22 @@ class SettingsIn(BaseModel):
     model_config = {"extra": "allow"}
 
 
+def local_ips():
+    out = set()
+    try:
+        for ip in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if not ip.startswith("127."):
+                out.add(ip)
+    except Exception:
+        pass
+    return sorted(out)
+
+
 @app.get("/api/settings")
-def get_settings():
+def get_settings(request: Request):
     s = dict(settings)
+    s["net"] = dict(hostname=socket.gethostname(), ips=local_ips(), port=request.url.port or PORT,
+                    your_ip=request.client.host if request.client else "")
     s["has_password"] = bool(s.pop("password"))
     s["has_ssh_password"] = bool(s.pop("ssh_password", ""))
     s["ssh_loads"] = ssh_info()
@@ -257,8 +330,18 @@ def get_settings():
 
 
 @app.put("/api/settings")
-def put_settings(body: dict):
+def put_settings(body: dict, request: Request):
     global settings
+    if "allowed_ips" in body:
+        try:
+            parse_allow(body["allowed_ips"])
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        me_ip = request.client.host if request.client else ""
+        if not ip_allowed(me_ip, body["allowed_ips"]):
+            raise HTTPException(400, f"Your own address ({me_ip}) is not in the allowed list - saving would lock you out. Add it first.")
+        if body["allowed_ips"].strip() != settings.get("allowed_ips", "").strip():
+            audit.add("user", "Allowed IP list changed: " + (", ".join(l.split("#")[0].strip() for l in body["allowed_ips"].splitlines() if l.split("#")[0].strip()) or "no restriction"), user=me_of(request))
     before = (settings.get("ssh_host"), settings.get("ssh_user"), settings.get("ssh_password"), settings.get("host"))
     pw = body.pop("password", "")
     spw = body.pop("ssh_password", "")
@@ -1171,8 +1254,12 @@ async def shutdown():
 def ensure_https():
     """HTTPS only: if this server was started without TLS (an older launcher), create the self-signed
     certificate and restart on the same port with HTTPS."""
-    if "--ssl-keyfile" in sys.argv or not sys.argv or "uvicorn" not in sys.argv[0].lower():
-        return                       # already HTTPS, or not started by uvicorn (tests, tools)
+    if not sys.argv or "uvicorn" not in sys.argv[0].lower():
+        return                       # not started by uvicorn (tests, tools)
+    want = os.environ.get("PHONEUPGRADE_HOST", "0.0.0.0")
+    have = sys.argv[sys.argv.index("--host") + 1] if "--host" in sys.argv else "127.0.0.1"
+    if "--ssl-keyfile" in sys.argv and have == want:
+        return                       # already HTTPS on the right interfaces
     try:
         import make_cert
         if not make_cert.still_good():
@@ -1182,7 +1269,7 @@ def ensure_https():
         print("HTTPS is not available (" + str(e) + ") - staying on HTTP")
         return
     print("Restarting with HTTPS...", flush=True)
-    asyncio.get_running_loop().call_later(1.0, updater.restart, port, True)
+    asyncio.get_running_loop().call_later(1.0, updater.restart, port, True, want)
 
 
 @app.on_event("startup")
@@ -1238,7 +1325,7 @@ async def update_apply(request: Request):
         files = await asyncio.to_thread(updater.apply)
     except Exception as e:
         raise HTTPException(500, f"Update failed: {e}")
-    asyncio.get_running_loop().call_later(1.0, updater.restart, request.url.port or PORT, request.url.scheme == "https")
+    asyncio.get_running_loop().call_later(1.0, updater.restart, request.url.port or PORT, request.url.scheme == "https", os.environ.get("PHONEUPGRADE_HOST", "0.0.0.0"))
     return {"updated": len(files), "restarting": True}
 
 
