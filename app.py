@@ -520,16 +520,16 @@ def is_current_or_newer(cur, target):
     return t[:len(c)] == c or c >= t
 
 
-async def auto_plan(p):
+async def auto_plan(p, pick1="", pick2=""):
     """What automation would do for this phone: latest CUCM firmware for the model, then the MPP firmware from Settings."""
     ch = await get_loads(p["model"])
     issues = []
-    latest = max(ch["stage1"], key=ver_key) if ch["stage1"] else ""
+    latest = pick1.strip() or (max(ch["stage1"], key=ver_key) if ch["stage1"] else "")
     if not latest:
         issues.append("no CUCM firmware found for this model (Settings: Save & test SSH, or add an extra load name)")
-    mpp = settings["mpp_loads"].get(p["model"], "") if p["mpp_capable"] else ""
+    mpp = (pick2.strip() or settings["mpp_loads"].get(p["model"], "")) if p["mpp_capable"] else ""
     if p["mpp_capable"] and not mpp:
-        issues.append(f"no MPP firmware set for {p['model']} in Settings")
+        issues.append(f"no MPP firmware chosen - pick one in the Stage 2 dropdown, or set a preferred one for {p['model']} in Settings")
     return dict(stage1=latest, mpp=mpp, mpp_capable=p["mpp_capable"], issues=issues, current=p.get("active") or p.get("cucm_load") or "")
 
 
@@ -564,16 +564,17 @@ def auto_step(p):
 
 
 @app.get("/api/phones/{mac}/auto-plan")
-async def get_auto_plan(mac: str):
-    return await auto_plan(get_phone(mac))
+async def get_auto_plan(mac: str, s1: str = "", s2: str = ""):
+    return await auto_plan(get_phone(mac), s1, s2)
 
 
 @app.post("/api/phones/{mac}/auto")
-async def start_auto(mac: str):
+async def start_auto(mac: str, body: dict = None):
+    body = body or {}
     p = get_phone(mac)
     if p["state"] not in ("waiting_reg", "ready", "stage2_ready", "upgrading"):
         raise HTTPException(409, f"Cannot automate in state {p['state']}")
-    plan = await auto_plan(p)
+    plan = await auto_plan(p, body.get("stage1", ""), body.get("mpp", ""))
     if plan["issues"]:
         raise HTTPException(400, "Cannot automate: " + "; ".join(plan["issues"]))
     p.update(auto=True, auto_plan=dict(stage1=plan["stage1"], mpp=plan["mpp"]))
