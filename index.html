@@ -327,7 +327,7 @@ function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
  t1.onchange=()=>{sel[p.mac].t1=t1.value;refreshRow(p.mac)};t2.onchange=()=>{sel[p.mac].t2=t2.value;refreshRow(p.mac)};
  fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
- getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||'';
+ getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.latest_stage1||L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||L.latest_mpp||'';
   fill(t1,L.stage1,sel[p.mac].t1,L.stage1.length?'-- choose CUCM firmware --':'-- none found (see Settings) --');
   fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- none found --');
   sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;

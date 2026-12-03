@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.4.4)
+## Current state (v1.4.5)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.4.5** Row dropdowns are preselected with the latest firmware: /api/loads returns latest_stage1 / latest_mpp (highest version via ver_key); UI preselects Stage 1 = latest CUCM load (else device default) and Stage 2 = Settings preferred MPP, else latest MPP. User can still change them; automation uses the same values.
 - **v1.4.4** Automation Stage 2 now falls back to the latest MPP load in the dropdown list (highest version via ver_key) when neither the row dropdown nor a Settings preferred MPP is set. Order: row pick > Settings preferred > latest available MPP.
 - **v1.4.3** Phones already configured in CUCM can now be adopted: the 409 'already configured in CUCM' response triggers a confirm popup ('Add to list and manage'); on confirm POST /api/phones with adopt=true creates the row as state waiting_reg with preexisting=true and does NOT call addPhone or change CUCM config (only the later stage steps set the load + reset). Adopted phones are never auto-deleted (finish checks preexisting). Supersedes the v1.0.11 hard refusal.
 - **v1.4.2** Fixed the missing 'Delete from CUCM' button: the actions cell had white-space:nowrap, so with Cancel + Automate the third button was pushed past the cell edge and clipped by the card. Actions are now a vertical stack (`<div class=btns>`, flex column, full-width buttons) and Delete is a red-outline button, visible whenever the phone is not busy adding/upgrading, including after Done.

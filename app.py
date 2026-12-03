@@ -394,9 +394,11 @@ async def get_loads(model: str):
     if default:
         found.add(default)
     names = sorted(found, reverse=True)
+    s1 = [n for n in names if "mpp" not in n.lower()]
+    mp = [n for n in names if "mpp" in n.lower()]
     return dict(default=default, mpp_default=settings["mpp_loads"].get(model, ""),
-                stage1=[n for n in names if "mpp" not in n.lower()],
-                mpp=[n for n in names if "mpp" in n.lower()], can_mpp=m["mpp"], note=ssh_note)
+                latest_stage1=max(s1, key=ver_key) if s1 else "", latest_mpp=max(mp, key=ver_key) if mp else "",
+                stage1=s1, mpp=mp, can_mpp=m["mpp"], note=ssh_note)
 
 
 # ---------------- phones ----------------
