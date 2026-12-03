@@ -598,10 +598,11 @@ def auto_step(p):
         if not cur and time.time() - p["auto_wait"] < 90:
             return                                   # give the version read a moment before deciding
         t = plan.get("stage1", "")
-        if not t or is_current_or_newer(cur, t):
+        if not t or is_mpp(cur) or is_current_or_newer(cur, t):
             p["s1"] = "skipped"
-            log(p, f"Automation: already on {cur or 'current firmware'} - Stage 1 skipped")
-            aud(p, "s1_skip", f"Stage 1 skipped - already on {cur or 'current firmware'}", "Automation")
+            why = f"phone already runs MPP firmware ({cur})" if is_mpp(cur) else f"already on {cur or 'current firmware'}"
+            log(p, f"Automation: {why} - Stage 1 skipped")
+            aud(p, "s1_skip", f"Stage 1 skipped - {why}", "Automation")
             after_stage1(p)
         else:
             log(p, f"Automation: starting Stage 1 -> {t}")
@@ -615,8 +616,60 @@ def auto_step(p):
             aud(p, "auto_off", p["detail"], "Automation")
             save_phones()
             return
+        cur = p["active"] or p["cucm_load"]
+        if is_mpp(cur) and is_current_or_newer(cur, t):
+            skip_stage2(p, cur, "Automation")
+            return
         log(p, f"Automation: starting Stage 2 -> {t}")
         begin(p, "mpp", t, "Automation")
+
+
+def is_mpp(load):
+    return "mpp" in (load or "").lower()
+
+
+def skip_stage2(p, cur, who):
+    """Phone already runs the target MPP firmware: nothing to flash."""
+    p["s2"] = "done"
+    p.update(plan=[], step=0, phase="", error="")
+    log(p, f"Already on MPP firmware {cur} - Stage 2 skipped")
+    aud(p, "s2_done", f"Stage 2 skipped - phone already on the latest MPP firmware ({cur})", who)
+    asyncio.create_task(finish(p, cucm()))
+
+
+async def smart_skip(p):
+    """Auto-detect what the phone already has and move on without a click (checked once per stage per phone).
+    Manual phones only - automation makes the same decision in auto_step from the plan the user approved."""
+    cur = p["active"] or p["cucm_load"]
+    if not cur or p.get("auto"):
+        return
+    if p["state"] == "ready" and p["s1"] == "pending" and not p.get("s1_checked"):
+        p["s1_checked"] = True
+        why = ""
+        if is_mpp(cur):
+            why = f"phone already runs MPP firmware ({cur})"
+        else:
+            try:
+                latest = (await get_loads(p["model"])).get("latest_stage1", "")
+            except Exception:
+                latest = ""
+            if latest and is_current_or_newer(cur, latest):
+                why = f"phone is already on the latest firmware ({cur})"
+        if why:
+            p["s1"] = "skipped"
+            log(p, f"Auto-detected: {why} - Stage 1 skipped")
+            aud(p, "s1_skip", f"Stage 1 skipped automatically - {why}")
+            after_stage1(p)
+    elif p["state"] == "stage2_ready" and p["s2"] == "pending" and p["mpp_capable"] and not p.get("s2_checked"):
+        p["s2_checked"] = True
+        if is_mpp(cur):
+            try:
+                ch = await get_loads(p["model"])
+                target = settings["mpp_loads"].get(p["model"], "") or ch.get("latest_mpp", "")
+            except Exception:
+                target = ""
+            if target and is_current_or_newer(cur, target):
+                skip_stage2(p, cur, "system")
 
 
 @app.get("/api/phones/{mac}/auto-plan")
@@ -680,7 +733,7 @@ async def stage1_reopen(mac: str, request: Request):
     p = get_phone(mac)
     if p["state"] != "stage2_ready":
         raise HTTPException(409, "Stage 1 can only be re-opened while Stage 2 has not started")
-    p.update(state="ready", s1="pending", auto=False, detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
+    p.update(state="ready", s1="pending", auto=False, s1_checked=True, detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
     log(p, "Stage 1 re-opened by user")
     aud(p, "s1_start", "Stage 1 re-opened to change the firmware choice", me_of(request))
     save_phones()
@@ -1098,6 +1151,8 @@ async def monitor():
                 await asyncio.gather(*(observe(p, ris) for p in live))
                 for p in live:
                     evaluate(p)
+                for p in live:
+                    await smart_skip(p)
                 for p in live:
                     auto_step(p)
                 save_phones()
