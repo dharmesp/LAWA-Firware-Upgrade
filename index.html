@@ -401,7 +401,7 @@ function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').va
  const pg=n?'<button onclick="aPage=0;renderAudit()"'+(aPage?'':' disabled')+'>&laquo;</button><button onclick="auditGo(-1)"'+(aPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(aPage+1)+' / '+pages+'</span><button onclick="auditGo(1)"'+(aPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="aPage='+(pages-1)+';renderAudit()"'+(aPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
  el('apager').innerHTML=pg;el('apager2').innerHTML=pg}
 setInterval(()=>{if(!el('a').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
-function tickClock(){const p=fmtT(Date.now()/1000).split(' : ');if(el('clk_d').textContent!==p[0])el('clk_d').textContent=p[0];if(el('clk_t').textContent!==p[1])el('clk_t').textContent=p[1]}
+function tickClock(){const p=fmtT(Date.now()/1000).split(' : ');p[0]=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]+', '+p[0];if(el('clk_d').textContent!==p[0])el('clk_d').textContent=p[0];if(el('clk_t').textContent!==p[1])el('clk_t').textContent=p[1]}
 tickClock();setInterval(tickClock,1000);
 let users=[],me=null,started=false;
 function renderNet(){const n=settings.net||{};const urls=[location.protocol+'//'+n.hostname+':'+n.port].concat((n.ips||[]).map(i=>location.protocol+'//'+i+':'+n.port));
