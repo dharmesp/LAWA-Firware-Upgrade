@@ -17,6 +17,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import BaseModel
 
+import audit
 import auth
 import updater
 import sshloads
@@ -83,7 +84,9 @@ def auth_login(body: dict):
     try:
         tok = auth.login(body.get("username"), body.get("password"))
     except ValueError as e:
+        audit.add("login_fail", "Failed sign-in attempt", user=str(body.get("username") or "?")[:40])
         raise HTTPException(401, str(e))
+    audit.add("login", "Signed in", user=str(body.get("username")).strip())
     r = JSONResponse({"ok": True})
     _set_cookie(r, tok)
     return r
@@ -91,6 +94,9 @@ def auth_login(body: dict):
 
 @app.post("/api/auth/logout")
 def auth_logout(request: Request):
+    who = auth.session_user(request.cookies.get(COOKIE))
+    if who:
+        audit.add("login", "Signed out", user=who["username"])
     auth.logout(request.cookies.get(COOKIE))
     r = JSONResponse({"ok": True})
     r.delete_cookie(COOKIE, path="/")
@@ -103,9 +109,10 @@ def users_list():
 
 
 @app.post("/api/users")
-def users_add(body: dict):
+def users_add(body: dict, request: Request):
     try:
         auth.create(body.get("username"), body.get("password"), body.get("role", "user"))
+        audit.add("user", f"User '{body.get('username')}' created ({body.get('role', 'user')})", user=me_of(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return auth.listing()
@@ -116,10 +123,12 @@ def users_update(name: str, body: dict, request: Request):
     try:
         if body.get("password"):
             auth.set_password(name, body["password"])
+            audit.add("user", f"Password reset for user '{name}'", user=me_of(request))
         if body.get("role"):
             if name == request.state.me["username"] and body["role"] != "admin":
                 raise ValueError("You cannot remove your own administrator role")
             auth.set_role(name, body["role"])
+            audit.add("user", f"Role of '{name}' set to {body['role']}", user=me_of(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return auth.listing()
@@ -131,6 +140,7 @@ def users_delete(name: str, request: Request):
         raise HTTPException(400, "You cannot delete your own account")
     try:
         auth.delete(name)
+        audit.add("user", f"User '{name}' deleted", user=me_of(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return auth.listing()
@@ -176,6 +186,18 @@ def save_phones():
     global version
     version += 1
     PHONES_F.write_text(json.dumps(phones, indent=1))
+
+
+def aud(p, ev, text, user="system"):
+    """High-level audit trail entry for a phone (shown on the Audit log page)."""
+    audit.add(ev, text, p.get("mac", ""), p.get("model", ""), user)
+
+
+def me_of(request):
+    try:
+        return request.state.me["username"]
+    except Exception:
+        return "system"
 
 
 def log(p, msg):
@@ -447,7 +469,7 @@ async def _flush_exist(c):
 
 
 @app.post("/api/phones")
-async def add_phone(body: AddIn):
+async def add_phone(body: AddIn, request: Request):
     mac = norm_mac(body.mac)
     if body.model not in MODELS:
         raise HTTPException(400, "Unknown model")
@@ -474,6 +496,14 @@ async def add_phone(body: AddIn):
     if plan:
         log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
     phones[mac] = p
+    who = me_of(request)
+    p["by"] = who
+    if exists:
+        aud(p, "adopted", f"Phone already existed in CUCM - added to the list as is ({body.model})", who)
+    else:
+        aud(p, "added", f"Phone added to CUCM ({body.model}) - waiting for it to register", who)
+    if plan:
+        aud(p, "auto_on", f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""), who)
     if exists:
         p.update(preexisting=True, state="waiting_reg", detail="Already in CUCM - waiting for phone to register...")
         log(p, "Phone already existed in CUCM - adopted as is (configuration not changed, will not be deleted automatically)")
@@ -492,6 +522,7 @@ async def do_add(p, c):
             p["state"], p["detail"] = "waiting_reg", "Waiting for phone to register..."
     except Exception as e:
         p["state"], p["error"], p["detail"] = "error", str(e), "Add failed"
+        aud(p, "error", f"Adding to CUCM failed: {str(e)[:200]}")
         log(p, f"ADD FAILED: {e}")
     save_phones()
 
@@ -507,12 +538,15 @@ def get_phone(mac):
     return p
 
 
-def begin(p, kind, target):
+def begin(p, kind, target, actor="system"):
     """Start one stage (stage1 = CUCM firmware, mpp = Stage 2)."""
     p.update(plan=[(kind, target)], step=0, error="")
     p["s1" if kind == "stage1" else "s2"] = "running"
     p["t1" if kind == "stage1" else "t2"] = target
     log(p, f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'} started: {target}")
+    aud(p, "s1_start" if kind == "stage1" else "s2_start",
+        f"{'Stage 1 (CUCM firmware)' if kind == 'stage1' else 'Stage 2 (MPP firmware)'} started: {target}"
+        + (f" - from {p['active'] or p['cucm_load']}" if (p["active"] or p["cucm_load"]) else ""), actor)
     start_step(p)
 
 
@@ -555,20 +589,22 @@ def auto_step(p):
         if not t or is_current_or_newer(cur, t):
             p["s1"] = "skipped"
             log(p, f"Automation: already on {cur or 'current firmware'} - Stage 1 skipped")
+            aud(p, "s1_skip", f"Stage 1 skipped - already on {cur or 'current firmware'}", "Automation")
             after_stage1(p)
         else:
             log(p, f"Automation: starting Stage 1 -> {t}")
-            begin(p, "stage1", t)
+            begin(p, "stage1", t, "Automation")
     elif p["state"] == "stage2_ready" and p["s2"] == "pending":
         t = plan.get("mpp", "")
         if not p["mpp_capable"] or not t:
             p["auto"] = False
             p["detail"] = "Automation stopped - no MPP firmware set in Settings"
             log(p, p["detail"])
+            aud(p, "auto_off", p["detail"], "Automation")
             save_phones()
             return
         log(p, f"Automation: starting Stage 2 -> {t}")
-        begin(p, "mpp", t)
+        begin(p, "mpp", t, "Automation")
 
 
 @app.get("/api/phones/{mac}/auto-plan")
@@ -577,7 +613,7 @@ async def get_auto_plan(mac: str, s1: str = "", s2: str = ""):
 
 
 @app.post("/api/phones/{mac}/auto")
-async def start_auto(mac: str, body: dict = None):
+async def start_auto(mac: str, request: Request, body: dict = None):
     body = body or {}
     p = get_phone(mac)
     if p["state"] not in ("waiting_reg", "ready", "stage2_ready", "upgrading"):
@@ -588,55 +624,59 @@ async def start_auto(mac: str, body: dict = None):
     p.update(auto=True, auto_plan=dict(stage1=plan["stage1"], mpp=plan["mpp"]))
     p.pop("auto_wait", None)
     log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
+    aud(p, "auto_on", f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""), me_of(request))
     save_phones()
     return p
 
 
 @app.post("/api/phones/{mac}/auto/stop")
-async def stop_auto(mac: str):
+async def stop_auto(mac: str, request: Request):
     p = get_phone(mac)
     p["auto"] = False
     log(p, "Automation stopped by user (a stage already running will finish)")
+    aud(p, "auto_off", "Automation stopped", me_of(request))
     save_phones()
     return p
 
 
 @app.post("/api/phones/{mac}/stage1")
-async def stage1(mac: str, body: StageIn):
+async def stage1(mac: str, body: StageIn, request: Request):
     p = get_phone(mac)
     if p["state"] != "ready":
         raise HTTPException(409, "Stage 1 is only available once the phone is registered (state: %s)" % p["state"])
     if not body.target.strip():
         raise HTTPException(400, "Choose a CUCM firmware, or use Skip Stage 1")
-    begin(p, "stage1", body.target.strip())
+    begin(p, "stage1", body.target.strip(), me_of(request))
     return p
 
 
 @app.post("/api/phones/{mac}/stage1/skip")
-async def stage1_skip(mac: str):
+async def stage1_skip(mac: str, request: Request):
     p = get_phone(mac)
     if p["state"] != "ready":
         raise HTTPException(409, "Stage 1 can only be skipped once the phone is registered")
     p["s1"] = "skipped"
     log(p, f"Stage 1 skipped (phone already on {p['active'] or p['cucm_load'] or 'its current firmware'})")
+    aud(p, "s1_skip", f"Stage 1 skipped - phone already on {p['active'] or p['cucm_load'] or 'its current firmware'}", me_of(request))
     after_stage1(p)
     return p
 
 
 @app.post("/api/phones/{mac}/stage1/reopen")
-async def stage1_reopen(mac: str):
+async def stage1_reopen(mac: str, request: Request):
     """Go back from 'Stage 2 ready' to Stage 1 (pick a different firmware, or upgrade after all)."""
     p = get_phone(mac)
     if p["state"] != "stage2_ready":
         raise HTTPException(409, "Stage 1 can only be re-opened while Stage 2 has not started")
     p.update(state="ready", s1="pending", auto=False, detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
     log(p, "Stage 1 re-opened by user")
+    aud(p, "s1_start", "Stage 1 re-opened to change the firmware choice", me_of(request))
     save_phones()
     return p
 
 
 @app.post("/api/phones/{mac}/stage2")
-async def stage2(mac: str, body: StageIn):
+async def stage2(mac: str, body: StageIn, request: Request):
     p = get_phone(mac)
     if not p["mpp_capable"]:
         raise HTTPException(400, "This model has no MPP / Webex Calling support")
@@ -644,7 +684,7 @@ async def stage2(mac: str, body: StageIn):
         raise HTTPException(409, "Stage 2 unlocks after Stage 1 is done (or skipped) and the phone is back online")
     if not body.target.strip():
         raise HTTPException(400, "Choose an MPP firmware")
-    begin(p, "mpp", body.target.strip())
+    begin(p, "mpp", body.target.strip(), me_of(request))
     return p
 
 
@@ -660,6 +700,11 @@ def after_stage1(p):
 
 def complete_step(p):
     kind = p["plan"][p["step"]][0] if p["plan"] else ""
+    if kind and p.get("started"):
+        secs = int(time.time() - p["started"])
+        aud(p, "s1_done" if kind == "stage1" else "s2_done",
+            f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'} complete - phone back online on {p['active'] or p['cucm_load'] or '?'} (took {secs // 60}m {secs % 60:02d}s)",
+            "Automation" if p.get("auto") else p.get("by", "system"))
     record_duration(p, kind)
     p["plan"], p["step"], p["phase"] = [], 0, ""
     if kind == "stage1":
@@ -732,6 +777,7 @@ async def do_apply(p, c, kind, target):
         if p["state"] == "cancelled":
             return
         p.update(state="error", error=str(e), detail="Apply failed", phase="")
+        aud(p, "error", f"Applying firmware failed: {str(e)[:200]}")
         log(p, f"APPLY FAILED: {e}")
     save_phones()
 
@@ -745,6 +791,7 @@ async def finish(p, c):
         try:
             await asyncio.to_thread(axl_call, c.remove_phone, p["name"])
             log(p, "MPP done - removed from CUCM")
+            aud(p, "deleted", "Deleted from CUCM after MPP (automatic, per Settings)")
             p["detail"] = "Done - MPP, removed from CUCM"
         except Exception as e:
             log(p, f"Could not remove from CUCM: {e}")
@@ -752,6 +799,8 @@ async def finish(p, c):
     else:
         p["detail"] = ("Done - MPP active" if mpp_done else "Done") + " - still in CUCM, delete it when you are ready"
     p["state"] = "done"
+    aud(p, "completed", "Upgrade completed - " + ("MPP firmware active" if mpp_done else "CUCM firmware current") + f" on {p['active'] or p['cucm_load'] or '?'}"
+        + ("" if p["detail"].endswith("removed from CUCM") else " - phone still in CUCM"))
     save_phones()
 
 
@@ -832,7 +881,7 @@ async def ris_raw(mac: str):
 
 
 @app.post("/api/phones/{mac}/cancel")
-async def cancel(mac: str, cucm_too: bool = False):
+async def cancel(mac: str, request: Request, cucm_too: bool = False):
     """Stop managing a phone. A reset/flash already in progress on the phone itself cannot be recalled."""
     p = phones.get(mac)
     if not p:
@@ -841,10 +890,12 @@ async def cancel(mac: str, cucm_too: bool = False):
         return p
     p.update(state="cancelled", phase="", plan=[], step=0, error="", auto=False, detail="Cancelled by user")
     log(p, "Cancelled by user (a flash already started on the phone will still finish)")
+    aud(p, "cancelled", "Cancelled by user" + (" - also deleting from CUCM" if cucm_too else " - phone kept in CUCM"), me_of(request))
     if cucm_too:
         try:
             await asyncio.to_thread(axl_call, cucm().remove_phone, p["name"])
             log(p, "Removed from CUCM")
+            aud(p, "deleted", "Deleted from CUCM (after cancel)", me_of(request))
             p["detail"] = "Cancelled - removed from CUCM"
         except Exception as e:
             log(p, f"Could not remove from CUCM: {e}")
@@ -854,7 +905,7 @@ async def cancel(mac: str, cucm_too: bool = False):
 
 
 @app.post("/api/phones/{mac}/remove")
-async def remove(mac: str, cucm_too: bool = False):
+async def remove(mac: str, request: Request, cucm_too: bool = False):
     p = phones.get(mac)
     if not p:
         raise HTTPException(404)
@@ -863,6 +914,9 @@ async def remove(mac: str, cucm_too: bool = False):
             await asyncio.to_thread(axl_call, cucm().remove_phone, p["name"])
         except Exception as e:
             raise HTTPException(500, f"CUCM: {e}")
+        aud(p, "deleted", "Deleted from CUCM by user", me_of(request))
+    else:
+        aud(p, "dismissed", "Removed from the list (phone left in CUCM)", me_of(request))
     phones.pop(mac, None)
     save_phones()
     return {"ok": True}
@@ -896,6 +950,7 @@ async def observe(p, ris):
             if p["ip"] != r["ip"]:
                 log(p, f"IP {r['ip']} reported by CUCM (status {r['status']})" + (f" (was {p['ip']})" if p["ip"] else ""))
                 p["ip_at"] = time.time()
+                aud(p, "ip", f"Phone got IP {r['ip']}" + (f" (was {p['ip']})" if p["ip"] else ""))
             p["ip"] = r["ip"]
     if not p["ip"]:          # IP is unknown until CUCM reports it at registration
         p["ping"] = p["web"] = False
@@ -926,6 +981,7 @@ def evaluate(p):
         if p["reg"] == "Registered":
             p["state"], p["detail"] = "ready", "Registered - run Stage 1 (CUCM firmware) or skip it"
             log(p, f"Registered (load {p['cucm_load'] or '?'})")
+            aud(p, "registered", f"Phone registered with CUCM (firmware {p['active'] or p['cucm_load'] or '?'})" + (f", IP {p['ip']}" if p["ip"] else ""))
         elif p.get("ris_error"):
             p["detail"] = "Cannot ask CUCM for registration: " + p["ris_error"]
         elif p.get("ris_seen") is False:
@@ -983,6 +1039,7 @@ async def check_gone(c):
         p["miss"] = p.get("miss", 0) + 1
         if p["miss"] >= 2:                       # missing on two checks in a row = really gone
             log(p, "Phone no longer exists in CUCM (deleted outside this app) - removing from list")
+            aud(p, "deleted", "Phone was deleted from CUCM outside this app - removed from the list")
             p.update(state="gone", phase="", plan=[], error="", gone_at=time.time(),
                      detail="Deleted from CUCM outside this app - removing from list")
 
@@ -1042,12 +1099,25 @@ async def shutdown():
 @app.on_event("startup")
 async def startup():
     auth.load()
+    audit.trim()
     pw = auth.bootstrap()
     if pw:
         bar = "=" * 60
         print("\n" + bar + "\n  First start - built-in administrator created\n  Username: admin\n  Password: " + pw + "\n  (shown once; change it in Settings > Users. Delete users.json to reset.)\n" + bar + "\n", flush=True)
     load_state()
     asyncio.create_task(monitor())
+
+
+@app.get("/api/audit")
+def audit_list(limit: int = 500):
+    return audit.read(limit)
+
+
+@app.get("/api/audit/export")
+def audit_export():
+    from fastapi.responses import Response
+    return Response(audit.to_csv(), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=audit-log.csv"})
 
 
 @app.get("/api/stream")

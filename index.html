@@ -143,6 +143,10 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .dupbox{margin-top:8px;border:1px solid var(--bd2);border-radius:8px;background:var(--soft);padding:6px 10px;font-size:12.5px}.dupbox>div{display:flex;gap:8px;padding:2px 0}.dupbox span{width:190px;color:var(--mut);flex:none}
 .autot{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.5px;color:#fff;background:linear-gradient(90deg,#7c3aed,#2563eb);padding:1px 7px;border-radius:99px;margin-right:4px}
 .btns{display:flex;flex-direction:column;gap:5px}.btns button{width:100%;white-space:normal;line-height:1.2;padding:5px 6px}.btns button.dng{color:var(--bad);border-color:var(--bad);background:transparent}.btns button.dng:hover{background:rgba(220,38,38,.1)}
+
+.aud th,.aud td{padding:7px 10px;text-align:left;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.aud tbody td{border-bottom:1px solid var(--bd2)}
+.aud td.tm{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}.aud td.dayrow{background:var(--soft);font-weight:700;font-size:11.5px;color:var(--mut);letter-spacing:.4px}
+.btnlink{display:inline-block;padding:4px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx);text-decoration:none;font-size:12.5px}.btnlink:hover{background:var(--soft)}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -169,8 +173,19 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
  </form>
 </div>
 <div class="foot">Designed, developed and maintained by <b>Dharmesh Patel</b></div></div>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-a" onclick="tab('a')">Audit log</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
+<section id="a" class="hid">
+ <div class="card" style="padding:10px 12px"><div class="bar">
+  <input id="aq" placeholder="Search phone, IP, firmware, user..." size="34" oninput="renderAudit()" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <select id="ag" onchange="renderAudit()"><option value="">All events</option><option value="add">Phone added</option><option value="reg">Registered / IP</option><option value="s1">Stage 1</option><option value="s2">Stage 2</option><option value="done">Completed</option><option value="del">Deleted / cancelled</option><option value="err">Errors</option><option value="auto">Automation</option><option value="usr">Sign-ins and users</option></select>
+  <select id="alim" onchange="loadAudit()"><option value="200">Last 200</option><option value="500" selected>Last 500</option><option value="2000">Last 2000</option><option value="20000">Everything</option></select>
+  <button onclick="loadAudit()">Refresh</button><a class="btnlink" href="/api/audit/export">Export CSV</a><span id="acount" class="mut"></span>
+ </div></div>
+ <div class="tw"><table class="aud"><colgroup><col style="width:150px"><col style="width:150px"><col style="width:140px"><col><col style="width:110px"></colgroup>
+  <thead><tr><th>Date / time</th><th>Phone</th><th>Event</th><th>Details</th><th>By</th></tr></thead><tbody id="arows"></tbody></table></div>
+ <div class="mut" style="margin:8px 4px">Times are shown in this computer's local time. The log is kept on disk and survives restarts and updates.</div>
+</section>
 <section id="d">
  <div class="card" style="padding:10px 12px">
   <div class="bar">
@@ -259,7 +274,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
-function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings()}
+function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit()}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads'];
 async function loadSettings(){settings=await api('/api/settings');for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
@@ -278,6 +293,18 @@ function sshInfoText(s){const i=s.ssh_loads||{};return i.count?'Saved firmware l
 async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 async function testSettings(){await saveSettings();const c=el('testcard'),o=el('testout');c.style.display='';o.textContent='Testing...';try{const r=await api('/api/settings/test',{method:'POST'});
  o.innerHTML=Object.entries(r).map(([k,v])=>`<div class="tr ${/fail|error|denied|refus|unreach|invalid|not /i.test(String(v))?'bad':'ok'}"><b>${esc(k.toUpperCase())}</b><span>${esc(String(v))}</span></div>`).join('')}catch(e){o.textContent=e.message}c.scrollIntoView({behavior:'smooth',block:'nearest'})}
+let auditRows=[];
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmtT(sec){const d=new Date(sec*1000),p=n=>String(n).padStart(2,'0');let h=d.getHours();const ap=h>=12?'PM':'AM';h=h%12||12;return p(d.getDate())+'-'+MON[d.getMonth()]+'-'+String(d.getFullYear()).slice(-2)+' : '+p(h)+':'+p(d.getMinutes())+' '+ap}
+const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr']};
+async function loadAudit(){try{auditRows=await api('/api/audit?limit='+el('alim').value)}catch(e){toast(e.message,'bad');return}renderAudit()}
+function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').value;let last='',h='';let n=0;
+ for(const r of auditRows){const m=AEV[r.ev]||[r.ev,'',''];if(g&&m[2]!=g)continue;
+  const hay=(r.mac+' '+r.model+' '+r.text+' '+r.user+' '+m[0]).toLowerCase();if(q&&!hay.includes(q))continue;n++;
+  const day=fmtT(r.t).split(' : ')[0];if(day!=last){last=day;h+='<tr><td class="dayrow" colspan="5">'+day+'</td></tr>'}
+  h+='<tr><td class="tm">'+esc(fmtT(r.t).split(' : ')[1])+'</td><td>'+(r.mac?'<b>'+esc(r.mac)+'</b><br><small>'+esc(r.model||'')+'</small>':'<span class="mut">-</span>')+'</td><td><span class="b '+m[1]+'">'+esc(m[0])+'</span></td><td>'+esc(r.text)+'</td><td>'+esc(r.user||'')+'</td></tr>'}
+ el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+' of '+auditRows.length+' events'}
+setInterval(()=>{if(!el('a').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
 let users=[],me=null,started=false;
 function renderGlance(){const s=settings||{},i=s.ssh_loads||{};
  const t=(c,k,v,sub)=>`<div class="tile ${c}"><div class="k">${k}</div><div class="v">${esc(v)}</div><div class="s">${esc(sub)}</div></div>`;
