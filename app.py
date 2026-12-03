@@ -533,9 +533,9 @@ async def auto_plan(p, pick1="", pick2=""):
     latest = pick1.strip() or (max(ch["stage1"], key=ver_key) if ch["stage1"] else "")
     if not latest:
         issues.append("no CUCM firmware found for this model (Settings: Save & test SSH, or add an extra load name)")
-    mpp = (pick2.strip() or settings["mpp_loads"].get(p["model"], "")) if p["mpp_capable"] else ""
+    mpp = (pick2.strip() or settings["mpp_loads"].get(p["model"], "") or (max(ch["mpp"], key=ver_key) if ch["mpp"] else "")) if p["mpp_capable"] else ""
     if p["mpp_capable"] and not mpp:
-        issues.append(f"no MPP firmware chosen - pick one in the Stage 2 dropdown, or set a preferred one for {p['model']} in Settings")
+        issues.append(f"no MPP firmware found for {p['model']} - pick one in the Stage 2 dropdown or set a preferred one in Settings")
     return dict(stage1=latest, mpp=mpp, mpp_capable=p["mpp_capable"], issues=issues, current=p.get("active") or p.get("cucm_load") or "")
 
 
