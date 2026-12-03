@@ -186,10 +186,20 @@ main{margin-left:56px;transition:margin-left .18s ease}.railpin main{margin-left
 #rail a:hover,#rail .pin:hover{background:var(--soft);color:var(--tx)}
 #rail a.on{color:var(--pri);background:#eaf1ff}#rail a.on::before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--pri)}
 [data-theme=dark] #rail a.on{background:#1d2c4a;color:#8db4ff}
-#rail .pin{margin-top:auto;font-weight:500;font-size:12.5px}.railpin #rail .pin{color:var(--pri)}
+#rail .pin{font-weight:500;font-size:12.5px}.railpin #rail .pin{color:var(--pri)}
 .burger{display:none;border:0;background:none;font-size:20px;color:var(--tx);cursor:pointer;padding:2px 8px}
 body.locked>#rail{display:none}body.locked>main{margin-left:0}
 @media(max-width:760px){main,.railpin main{margin-left:0}.burger{display:block}#rail,.railpin #rail{transform:translateX(-100%);width:220px}.railopen #rail{transform:none;box-shadow:8px 0 26px rgba(15,23,42,.2)}#rail a span,#rail .pin span{opacity:1}#rail .pin{display:none}}
+#rail .hid{display:none}
+#rail .bot{margin-top:auto;display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--bd2);padding-top:8px}
+#rail #who{display:flex;align-items:center;gap:12px;height:44px;padding:0 4px;white-space:nowrap}#rail #who .av{width:32px;height:32px;font-size:12px;flex:none}
+#rail .wt{display:flex;flex-direction:column;line-height:1.2;min-width:0;opacity:0;transition:opacity .12s}#rail:hover .wt,.railpin #rail .wt{opacity:1}#rail .wt .nm{font-size:13px;font-weight:700;color:var(--tx);overflow:hidden;text-overflow:ellipsis}#rail .wt .rl{align-self:flex-start;margin-top:2px}
+#rail .ver{text-align:center;font-size:10.5px;color:var(--mut);padding:2px 0;white-space:nowrap}#rail .ver.avail{color:var(--pri);font-weight:700}
+#rail .sub{display:none;flex-direction:column;gap:2px;margin:-2px 0 4px}#rail:hover .sub.show,.railpin #rail .sub.show{display:flex}
+#rail .sub a{height:30px;padding:0 10px 0 45px;font-size:12.5px;font-weight:500}#rail .sub a.on::before{display:none}
+#rail .pin{margin-top:0}
+#s[data-sec]{grid-template-columns:minmax(0,980px)}#s[data-sec] .card[data-sec]{display:none}
+#s[data-sec=cucm] .card[data-sec=cucm],#s[data-sec=ssh] .card[data-sec=ssh],#s[data-sec=defaults] .card[data-sec=defaults],#s[data-sec=firmware] .card[data-sec=firmware],#s[data-sec=network] .card[data-sec=network],#s[data-sec=users] .card[data-sec=users]{display:block}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -218,8 +228,8 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
  </form>
 </div>
 <div class="foot">Designed, developed and maintained by <b>Dharmesh Patel</b></div></div>
-<header><button type="button" class="burger" onclick="document.documentElement.classList.toggle('railopen')" aria-label="Menu">&#9776;</button><h1>Phone Upgrade</h1><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
-<nav id="rail" aria-label="Main menu" onclick="document.documentElement.classList.remove('railopen')"><a id="tab-d" class="on" onclick="tab('d')" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a id="tab-a" onclick="tab('a')" title="Audit log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Audit log</span></a><a id="tab-h" onclick="tab('h')" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></a><a id="tab-s" onclick="tab('s')" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><button type="button" class="pin" id="pinbtn" onclick="event.stopPropagation();togglePin()" title="Keep the menu open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg><span id="pintxt">Pin menu</span></button></nav>
+<header><button type="button" class="burger" onclick="document.documentElement.classList.toggle('railopen')" aria-label="Menu">&#9776;</button><h1>Phone Upgrade</h1><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<nav id="rail" aria-label="Main menu" onclick="document.documentElement.classList.remove('railopen')"><a id="tab-d" class="on" onclick="tab('d')" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a id="tab-a" onclick="tab('a')" title="Audit log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Audit log</span></a><a id="tab-h" onclick="tab('h')" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></a><a id="tab-s" onclick="tab('s')" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><div class="sub" id="subs"><a class="on" data-k="" onclick="sec('')">All settings</a><a class="" data-k="cucm" onclick="sec('cucm')">CUCM connection</a><a class="" data-k="ssh" onclick="sec('ssh')">CUCM SSH login</a><a class="" data-k="defaults" onclick="sec('defaults')">Phone defaults</a><a class="" data-k="firmware" onclick="sec('firmware')">Firmware</a><a class="" data-k="network" onclick="sec('network')">Network access</a><a class="" data-k="users" onclick="sec('users')">Users</a></div><div class="bot"><div id="who"></div><a onclick="changePw()" title="Change password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg><span>Change password</span></a><a onclick="logout()" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Sign out</span></a><div id="ver" class="ver" title=""></div><button type="button" class="pin" id="pinbtn" onclick="event.stopPropagation();togglePin()" title="Keep the menu open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg><span id="pintxt">Pin menu</span></button></div></nav>
 <main>
 <section id="a" class="hid">
  <div class="card" style="padding:10px 12px"><div class="bar">
@@ -255,7 +265,7 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
 <section id="s" class="hid">
  <div class="glance" id="glance"></div>
 
- <div class="card"><h3>CUCM connection</h3>
+ <div data-sec="cucm" class="card"><h3>CUCM connection</h3>
   <div class="f2">
    <label>Publisher IP / host</label><input id="s_host" placeholder="10.x.x.x">
    <label>AXL version</label><input id="s_axl_version" placeholder="14.0">
@@ -266,7 +276,7 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
   </div>
  </div>
 
- <div class="card"><h3>CUCM SSH login <span class="tag">optional</span></h3>
+ <div data-sec="ssh" class="card"><h3>CUCM SSH login <span class="tag">optional</span></h3>
   <div class="mut hint">OS Administrator account, separate from AXL. Read once to list every installed firmware file for the dropdowns - never used automatically.</div>
   <div class="f2">
    <label>SSH host</label><input id="s_ssh_host" placeholder="blank = publisher">
@@ -278,7 +288,7 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
   <div class="mut" id="sshinfo" style="margin-top:6px"></div>
  </div>
 
- <div class="card wide"><h3>Phone defaults <span class="tag">used when adding a phone</span></h3>
+ <div data-sec="defaults" class="card wide"><h3>Phone defaults <span class="tag">used when adding a phone</span></h3>
   <div class="mut hint">Description is set to "temp phone for upgrade - &lt;MAC&gt;". <button onclick="loadOptions(true)">Load choices from CUCM</button> <span id="optmsg" class="mut"></span></div>
   <div class="f4">
    <label>Device Pool *</label><input id="s_devicePoolName" list="dl_pool">
@@ -298,7 +308,7 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
   </div>
  </div>
 
- <div class="card"><h3>Firmware</h3>
+ <div data-sec="firmware" class="card"><h3>Firmware</h3>
   <div class="models" style="margin-top:0">
    <details><summary>Preferred MPP firmware per model <span class="mut" id="mppsum"></span></summary><div class="mgrid" id="mppbox"></div></details>
   </div>
@@ -309,14 +319,14 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
   <div class="mut hint" style="margin:8px 0 0">Models without MPP (79xx, 69xx, 8831) are only upgraded to the CUCM load - Webex Calling does not support them.</div>
  </div>
 
- <div class="card"><h3>Network access <span class="tag">firewall</span></h3>
+ <div data-sec="network" class="card"><h3>Network access <span class="tag">firewall</span></h3>
   <div id="netinfo" class="mut hint"></div>
   <textarea id="s_allowed_ips" rows="5" placeholder="One per line, for example:&#10;10.20.30.0/24&#10;10.20.40.15&#10;10.20.50.10-10.20.50.40   # team lab" style="width:100%;font-family:ui-monospace,Consolas,monospace;font-size:12px"></textarea>
   <div class="bar" style="margin-top:8px"><button onclick="addMyIp()" id="btnmyip">Add my address</button><span id="allowmsg" class="mut"></span></div>
-  <div class="mut hint" style="margin:8px 0 0">Only these addresses can open the app (sign-in page included); everyone else gets "Access denied" and is written to the Audit log. <b>Empty = no restriction.</b> This PC (127.0.0.1) is always allowed. Save with the button at the bottom.</div>
+  <div class="mut hint" style="margin:8px 0 0">Only these addresses can open the app (sign-in page included); everyone else is disconnected without any reply and is written to the Audit log. <b>Empty = no restriction.</b> This PC (127.0.0.1) is always allowed. Save with the button at the bottom.</div>
  </div>
 
- <div class="card"><h3>Users <span class="tag">local accounts</span></h3>
+ <div data-sec="users" class="card"><h3>Users <span class="tag">local accounts</span></h3>
   <div class="mut hint">Admins can open Settings and manage users; regular users only use the dashboard. A new user (or a password you reset) gets a temporary password and must choose their own at first sign-in.</div>
   <div id="ulist"></div>
   <div class="uadd"><input id="nu_name" placeholder="New username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"><input id="nu_pw" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
@@ -333,9 +343,10 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
+function sec(k){const s=el('s');if(k)s.setAttribute('data-sec',k);else s.removeAttribute('data-sec');for(const a of document.querySelectorAll('#subs a'))a.classList.toggle('on',a.dataset.k==k)}
 function togglePin(){const on=document.documentElement.classList.toggle('railpin');try{localStorage.setItem('pu-pin',on?'1':'0')}catch{}el('pintxt').textContent=on?'Unpin menu':'Pin menu'}
 try{if(document.documentElement.classList.contains('railpin'))el('pintxt').textContent='Unpin menu'}catch{}
-function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','h','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit();if(t=='h'&&!el('helpf').getAttribute('src'))el('helpf').src='/api/help'}
+function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','h','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}el('subs').classList.toggle('show',t=='s');if(t=='s')loadSettings();if(t=='a')loadAudit();if(t=='h'&&!el('helpf').getAttribute('src'))el('helpf').src='/api/help'}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads','allowed_ips'];
 async function loadSettings(){settings=await api('/api/settings');renderNet();for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
@@ -411,7 +422,7 @@ async function doLogin(){const ch=el('lmode').value=='2',e=el('lerr');e.textCont
   await api('/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';await boot()}}
  catch(x){e.textContent=x.message;const c=el('lcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}finally{el('lb').disabled=false}}
 async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}location.reload()}
-function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="changePw()">Change password</button><button onclick="logout()">Sign out</button>';
+function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="wt"><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span></span>';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
 async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;if(me.must_change){showChange();return}el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
 async function addOne(mac,model,ip,auto,adopt){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip,auto:!!auto,adopt:!!adopt})})}
@@ -575,7 +586,7 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
  try{await api('/api/update/apply',{method:'POST'})}catch(e){dialog('Update failed','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['Close',closeDlg]]);return}
  dialog('Restarting','<span class="spin"></span>Update installed. Restarting the app...',[]);
  setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
-async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
+async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent='v'+r.current;el('ver').classList.toggle('avail',!!r.update_available);el('ver').title='Version '+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut'};
  if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)tab('s')}}
 boot();

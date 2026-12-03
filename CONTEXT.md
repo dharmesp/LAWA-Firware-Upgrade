@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.6)
+## Current state (v1.8.7)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.7** Left rail now also holds the user badge (initials + name + role), Change password, Sign out and the version (blue when an update exists; hover tooltip); the top bar keeps only title, theme, update and connection. Settings has sub-sections in the rail (All settings, CUCM connection, CUCM SSH login, Phone defaults, Firmware, Network access, Users) shown when Settings is open and the rail is expanded: choosing one shows only that card (cards carry data-sec; #s[data-sec] CSS). Fixed: '#rail a{display:flex}' beat '.hid', so Settings showed for non-admins and did nothing - added '#rail .hid{display:none}'. Network card text updated for the silent drop. Not seen in a real browser yet.
 - **v1.8.6** Left menu: the tabs moved from the top bar into a slim icon rail (#rail, 56px) that slides open to 220px on mouse-over and overlays the page; a Pin button keeps it open (remembered in localStorage pu-pin, applied before first paint via html.railpin). Under 760px wide it becomes a hamburger drawer. Tab ids (tab-d/a/h/s) and tab() are unchanged; Settings still hidden for non-admins. Top bar keeps title, theme, version, user, update, connection. Not seen in a real browser yet - verify look/feel.
 - **v1.8.5** Updating is admin-only end to end: /api/update/apply was already blocked for users (403) and the button hidden; now /api/update/check also returns only the running version to non-admins (no GitHub lookup, no 'update available' hint), and an update start is written to the Audit log.
 - **v1.8.4** Audit log: paging (25/50/100/250 per page, first/prev/next/last, shown above and below the table; search and event filter reset to page 1) and 7-day retention (audit.KEEP_DAYS; older entries purged at startup and about hourly, hidden from page and CSV). Replaces the old 'Last N' selector and the 20000-line trim.
