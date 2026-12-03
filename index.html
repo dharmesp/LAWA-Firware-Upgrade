@@ -163,6 +163,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .hbu{fill:none;stroke:#16a34a;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}.hbd{fill:none;stroke:#dc2626;stroke-width:2;stroke-linecap:round}
 .hbt{font-size:10px;color:var(--mut);margin-top:1px}.hbt.bad{color:var(--bad);font-weight:600}
 [data-theme=dark] .hbu{stroke:#4ade80}[data-theme=dark] .hbd{stroke:#f87171}
+.pwf label{display:block;font-size:11.5px;font-weight:600;color:var(--mut);margin:10px 0 4px}.pwf input{width:100%}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -181,9 +182,9 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
  <form class="lcard" id="lcard" onsubmit="doLogin();return false">
   <h2 id="lt">Sign in</h2><div class="sub" id="ls">Sign in with the account your administrator gave you.</div>
   <input type="hidden" id="lmode">
-  <label for="lu">Username</label><div class="fld"><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your username"></div>
-  <label for="lp">Password</label><div class="fld"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="password"><button type="button" class="eye" onclick="togglePw()" id="eye">Show</button></div>
-  <div id="lsetup" class="hid"><label for="lp2">Confirm password</label><div class="fld"><input id="lp2" type="password" autocomplete="new-password" placeholder="repeat password"></div></div>
+  <div id="lgu"><label for="lu">Username</label><div class="fld"><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your username"></div></div>
+  <div id="lgp"><label for="lp">Password</label><div class="fld"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="password"><button type="button" class="eye" onclick="togglePw()" id="eye">Show</button></div></div>
+  <div id="lsetup" class="hid"><label for="lp2">New password</label><div class="fld"><input id="lp2" type="password" autocomplete="new-password" placeholder="at least 8 characters"></div><label for="lp3">Confirm new password</label><div class="fld"><input id="lp3" type="password" autocomplete="new-password" placeholder="repeat the new password"></div></div>
   <button class="go" id="lb" type="submit">Sign in</button>
   <div class="lerr" id="lerr"></div>
  </form>
@@ -274,9 +275,9 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
  </div>
 
  <div class="card"><h3>Users <span class="tag">local accounts</span></h3>
-  <div class="mut hint">Admins can open Settings and manage users. Regular users can only work on the dashboard.</div>
+  <div class="mut hint">Admins can open Settings and manage users; regular users only use the dashboard. A new user (or a password you reset) gets a temporary password and must choose their own at first sign-in.</div>
   <div id="ulist"></div>
-  <div class="uadd"><input id="nu_name" placeholder="New username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"><input id="nu_pw" class="secret" placeholder="Password (min 8)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <div class="uadd"><input id="nu_name" placeholder="New username" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other"><input id="nu_pw" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <select id="nu_role"><option value="user">user</option><option value="admin">admin</option></select><button class="p" onclick="addUser()">Add user</button></div>
  </div>
 
@@ -330,23 +331,29 @@ function renderGlance(){const s=settings||{},i=s.ssh_loads||{};
   t(s.devicePoolName&&s.commonPhoneConfigName?'ok':'bad','Phone defaults',s.devicePoolName||'-',(s.commonPhoneConfigName||'-')+' - DN '+(s.assign_line!==false?(s.line_dn||'-'):'none')),
   t('info','Users',users.length+' account'+(users.length==1?'':'s'),users.filter(u=>u.role=='admin').length+' admin - you are '+(me?me.username:'?'))].join('')}
 async function loadUsers(){try{users=await api('/api/users')}catch{users=[]}renderUsers();renderGlance()}
-function renderUsers(){el('ulist').innerHTML=users.map((u,i)=>`<div class="urow"><span class="av">${esc(u.username.slice(0,2).toUpperCase())}</span><b>${esc(u.username)}</b>${me&&u.username==me.username?'<span class="tag">you</span>':''}<span class="grow"></span>
+function renderUsers(){el('ulist').innerHTML=users.map((u,i)=>`<div class="urow"><span class="av">${esc(u.username.slice(0,2).toUpperCase())}</span><b>${esc(u.username)}</b>${me&&u.username==me.username?'<span class="tag">you</span>':''}${u.temp_password?'<span class="tag" title="Has not chosen their own password yet">temp password</span>':''}<span class="grow"></span>
   <select onchange="userRole(${i},this.value)"><option ${u.role=='admin'?'selected':''}>admin</option><option ${u.role=='user'?'selected':''}>user</option></select>
-  <button onclick="userPw(${i})">Set password</button><button onclick="userDel(${i})">Delete</button></div>`).join('')}
+  <button onclick="userPw(${i})">Reset password</button><button onclick="userDel(${i})">Delete</button></div>`).join('')}
 async function addUser(){try{users=await api('/api/users',{method:'POST',body:JSON.stringify({username:el('nu_name').value,password:el('nu_pw').value,role:el('nu_role').value})});el('nu_name').value='';el('nu_pw').value='';renderUsers();renderGlance();toast('User created','ok')}catch(e){toast(e.message,'bad')}}
 async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponent(users[i].username),{method:'PUT',body:JSON.stringify({role:r})});toast('Role updated','ok')}catch(e){toast(e.message,'bad')}renderUsers();renderGlance()}
-function userPw(i){const n=users[i].username;dialog('Set password for '+n,'<input id="np" class="secret" placeholder="New password (min 8)" autocomplete="off" style="width:100%">',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
+function userPw(i){const n=users[i].username;dialog('Set temporary password for '+n,'<input id="np" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" style="width:100%"><div class="mut" style="margin-top:6px">They will be asked to choose their own password at next sign-in (not applied when you reset your own).</div>',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
 function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
-function showLogin(){const setup=false;el('login').classList.remove('hid');document.body.classList.add('locked');el('lsetup').classList.toggle('hid',!setup);el('lt').textContent=setup?'Create the administrator':'Sign in';el('ls').textContent=setup?'First start - this account will be the administrator.':'Sign in with the account your administrator gave you.';el('lb').textContent=setup?'Create account & sign in':'Sign in';el('lmode').value=setup?'1':'';el('lerr').textContent='';el('lp').autocomplete=setup?'new-password':'current-password';setTimeout(()=>el('lu').focus(),60)}
+function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lmode').value=ch?'2':'';
+ el('lt').textContent=ch?'Set your own password':'Sign in';el('ls').textContent=ch?'You signed in with a temporary password. Choose a new one to continue.':'Sign in with the account your administrator gave you.';el('lb').textContent=ch?'Save password & continue':'Sign in';el('lerr').textContent='';setTimeout(()=>el(ch?'lp2':'lu').focus(),60)}
+const showLogin=()=>loginView('login'),showChange=()=>loginView('change');
+function changePw(){dialog('Change password','<div class="pwf"><label>Current password</label><input id="pw0" type="password" autocomplete="current-password"><label>New password (at least 8 characters)</label><input id="pw1" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pw2" type="password" autocomplete="new-password"></div>',
+ [['Cancel',closeDlg],['Change password',async()=>{if(el('pw1').value!=el('pw2').value){toast('The two new passwords do not match','bad');return}try{await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:el('pw0').value,new:el('pw1').value})});closeDlg();toast('Password changed','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('pw0').focus(),30)}
 function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'password';el('lp2').type=p.type;el('eye').textContent=h?'Hide':'Show'}
-async function doLogin(){const setup=false,e=el('lerr');e.textContent='';
- if(setup&&el('lp').value!=el('lp2').value){e.textContent='Passwords do not match';return}
- el('lb').disabled=true;try{await api(setup?'/api/auth/setup':'/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';el('lp2').value='';await boot()}}
+async function doLogin(){const ch=el('lmode').value=='2',e=el('lerr');e.textContent='';
+ if(ch&&el('lp2').value!=el('lp3').value){e.textContent='The two passwords do not match';return}
+ el('lb').disabled=true;try{
+  if(ch){await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:'',new:el('lp2').value})});location.reload();return}
+  await api('/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';await boot()}}
  catch(x){e.textContent=x.message;const c=el('lcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}finally{el('lb').disabled=false}}
 async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}location.reload()}
-function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="logout()">Sign out</button>';
+function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="changePw()">Change password</button><button onclick="logout()">Sign out</button>';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
-async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
+async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;if(me.must_change){showChange();return}el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
 async function addOne(mac,model,ip,auto,adopt){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip,auto:!!auto,adopt:!!adopt})})}
 function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
 function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}

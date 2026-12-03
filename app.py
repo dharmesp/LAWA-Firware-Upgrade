@@ -1,14 +1,9 @@
 """Phone firmware upgrade dashboard: FastAPI backend + monitor loop."""
-try:  # use the Windows certificate store so corporate SSL inspection (proxy CA) is trusted
-    import truststore
-    truststore.inject_into_ssl()
-except Exception:
-    pass
-
 import asyncio
 import json
 import os
 import re
+import sys
 import threading
 import time
 from pathlib import Path
@@ -63,14 +58,16 @@ async def guard(request: Request, call_next):
         me = auth.session_user(request.cookies.get(COOKIE))
         if not me:
             return JSONResponse({"detail": "Please sign in"}, status_code=401)
+        if me.get("must_change"):
+            return JSONResponse({"detail": "Choose a new password first", "code": "must_change"}, status_code=403)
         if path.startswith(ADMIN_ONLY) and me["role"] != "admin":
             return JSONResponse({"detail": "Administrator access required"}, status_code=403)
         request.state.me = me
     return await call_next(request)
 
 
-def _set_cookie(resp, tok):
-    resp.set_cookie(COOKIE, tok, httponly=True, samesite="strict", max_age=auth.SESSION_TTL, path="/")
+def _set_cookie(resp, tok, secure=False):
+    resp.set_cookie(COOKIE, tok, httponly=True, samesite="strict", secure=secure, max_age=auth.SESSION_TTL, path="/")
 
 
 @app.get("/api/auth/me")
@@ -80,7 +77,7 @@ def auth_me(request: Request):
 
 
 @app.post("/api/auth/login")
-def auth_login(body: dict):
+def auth_login(body: dict, request: Request):
     try:
         tok = auth.login(body.get("username"), body.get("password"))
     except ValueError as e:
@@ -88,8 +85,22 @@ def auth_login(body: dict):
         raise HTTPException(401, str(e))
     audit.add("login", "Signed in", user=str(body.get("username")).strip())
     r = JSONResponse({"ok": True})
-    _set_cookie(r, tok)
+    _set_cookie(r, tok, request.url.scheme == "https")
     return r
+
+
+@app.post("/api/auth/password")
+def auth_password(body: dict, request: Request):
+    tok = request.cookies.get(COOKIE)
+    me = auth.session_user(tok)
+    if not me:
+        raise HTTPException(401, "Please sign in")
+    try:
+        auth.change_own_password(me["username"], body.get("current", ""), body.get("new", ""), tok)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    audit.add("user", "Changed own password", user=me["username"])
+    return {"ok": True}
 
 
 @app.post("/api/auth/logout")
@@ -111,8 +122,8 @@ def users_list():
 @app.post("/api/users")
 def users_add(body: dict, request: Request):
     try:
-        auth.create(body.get("username"), body.get("password"), body.get("role", "user"))
-        audit.add("user", f"User '{body.get('username')}' created ({body.get('role', 'user')})", user=me_of(request))
+        auth.create(body.get("username"), body.get("password"), body.get("role", "user"), must_change=True)
+        audit.add("user", f"User '{body.get('username')}' created ({body.get('role', 'user')}) with a temporary password", user=me_of(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
     return auth.listing()
@@ -122,8 +133,9 @@ def users_add(body: dict, request: Request):
 def users_update(name: str, body: dict, request: Request):
     try:
         if body.get("password"):
-            auth.set_password(name, body["password"])
-            audit.add("user", f"Password reset for user '{name}'", user=me_of(request))
+            own = name == request.state.me["username"]
+            auth.set_password(name, body["password"], must_change=not own, keep=request.cookies.get(COOKIE) if own else None)
+            audit.add("user", f"Password reset for user '{name}'" + ("" if own else " (temporary - must be changed at next sign-in)"), user=me_of(request))
         if body.get("role"):
             if name == request.state.me["username"] and body["role"] != "admin":
                 raise ValueError("You cannot remove your own administrator role")
@@ -1100,7 +1112,26 @@ async def shutdown():
 
 
 @app.on_event("startup")
+def ensure_https():
+    """HTTPS only: if this server was started without TLS (an older launcher), create the self-signed
+    certificate and restart on the same port with HTTPS."""
+    if "--ssl-keyfile" in sys.argv or not sys.argv or "uvicorn" not in sys.argv[0].lower():
+        return                       # already HTTPS, or not started by uvicorn (tests, tools)
+    try:
+        import make_cert
+        if not make_cert.still_good():
+            make_cert.make()
+        port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else PORT
+    except Exception as e:
+        print("HTTPS is not available (" + str(e) + ") - staying on HTTP")
+        return
+    print("Restarting with HTTPS...", flush=True)
+    asyncio.get_running_loop().call_later(1.0, updater.restart, port, True)
+
+
+@app.on_event("startup")
 async def startup():
+    ensure_https()
     auth.load()
     audit.trim()
     pw = auth.bootstrap()
@@ -1151,7 +1182,7 @@ async def update_apply(request: Request):
         files = await asyncio.to_thread(updater.apply)
     except Exception as e:
         raise HTTPException(500, f"Update failed: {e}")
-    asyncio.get_running_loop().call_later(1.0, updater.restart, request.url.port or PORT)
+    asyncio.get_running_loop().call_later(1.0, updater.restart, request.url.port or PORT, request.url.scheme == "https")
     return {"updated": len(files), "restarting": True}
 
 

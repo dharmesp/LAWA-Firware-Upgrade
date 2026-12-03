@@ -12,6 +12,12 @@ if not exist .venv\Scripts\python.exe (
     .venv\Scripts\python -m pip install -r requirements.txt
 )
 .venv\Scripts\python -m pip install -q -r requirements.txt
-start "" cmd /c "timeout /t 3 >nul & start http://127.0.0.1:8080"
-.venv\Scripts\python -m uvicorn app:app --host 127.0.0.1 --port 8080 --timeout-graceful-shutdown 3 <nul
+.venv\Scripts\python make_cert.py
+if errorlevel 1 (
+    echo Could not create the HTTPS certificate.
+    pause
+    exit /b 1
+)
+start "" cmd /c "timeout /t 3 >nul & start https://127.0.0.1:8080"
+.venv\Scripts\python -m uvicorn app:app --host 127.0.0.1 --port 8080 --ssl-keyfile certs\server.key --ssl-certfile certs\server.crt --timeout-graceful-shutdown 3 <nul
 if errorlevel 1 pause

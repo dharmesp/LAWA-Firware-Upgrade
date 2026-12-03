@@ -55,11 +55,11 @@ def bootstrap():
     if users:
         return None
     pw = secrets.token_urlsafe(9)
-    create("admin", pw, "admin")
+    create("admin", pw, "admin", must_change=True)
     return pw
 
 
-def create(name, password, role="user"):
+def create(name, password, role="user", must_change=False):
     name = (name or "").strip()
     if not valid_name(name):
         raise ValueError("Username: 2-40 characters, letters, digits . _ @ - only")
@@ -70,19 +70,41 @@ def create(name, password, role="user"):
         if any(u.lower() == name.lower() for u in users):
             raise ValueError("That username already exists")
         salt = secrets.token_hex(16)
-        users[name] = dict(salt=salt, hash=_hash(password, salt), role=role, created=int(time.time()))
+        users[name] = dict(salt=salt, hash=_hash(password, salt), role=role, created=int(time.time()), must_change=must_change)
         _save()
 
 
-def set_password(name, password):
+def set_password(name, password, must_change=False, keep=None):
+    """Admin reset (must_change=True makes it a temporary password) or a user's own change."""
     check_password_rules(password)
     with _lock:
         if name not in users:
             raise ValueError("No such user")
         salt = secrets.token_hex(16)
-        users[name].update(salt=salt, hash=_hash(password, salt))
+        users[name].update(salt=salt, hash=_hash(password, salt), must_change=must_change)
         _save()
-    drop_sessions(name)
+    drop_sessions(name, keep)
+
+
+def verify(name, password):
+    u = users.get(name)
+    return bool(u) and hmac.compare_digest(_hash(password or "", u["salt"]), u["hash"])
+
+
+def change_own_password(name, current, new, keep_tok):
+    """A user changing their own password. Right after signing in with a temporary password the
+    current password is not asked again (they just typed it)."""
+    u = users.get(name)
+    if not u:
+        raise ValueError("No such user")
+    if not u.get("must_change") and not verify(name, current):
+        raise ValueError("Current password is wrong")
+    check_password_rules(new)
+    if verify(name, new):
+        raise ValueError("Choose a password different from the current one")
+    if new.lower() == name.lower():
+        raise ValueError("Password must not be the same as the username")
+    set_password(name, new, must_change=False, keep=keep_tok)
 
 
 def set_role(name, role):
@@ -111,7 +133,7 @@ def _admins():
 
 
 def listing():
-    return [dict(username=n, role=u["role"], created=u.get("created", 0)) for n, u in sorted(users.items(), key=lambda x: x[0].lower())]
+    return [dict(username=n, role=u["role"], created=u.get("created", 0), temp_password=bool(u.get("must_change"))) for n, u in sorted(users.items(), key=lambda x: x[0].lower())]
 
 
 def login(name, password):
@@ -146,13 +168,13 @@ def session_user(tok):
         sessions.pop(tok, None)
         return None
     s["exp"] = time.time() + SESSION_TTL
-    return dict(username=s["user"], role=users[s["user"]]["role"])
+    return dict(username=s["user"], role=users[s["user"]]["role"], must_change=bool(users[s["user"]].get("must_change")))
 
 
 def logout(tok):
     sessions.pop(tok or "", None)
 
 
-def drop_sessions(name):
-    for t in [t for t, s in sessions.items() if s["user"] == name]:
+def drop_sessions(name, keep=None):
+    for t in [t for t, s in sessions.items() if s["user"] == name and t != keep]:
         sessions.pop(t, None)
