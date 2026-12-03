@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.4.2)
+## Current state (v1.4.3)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.4.3** Phones already configured in CUCM can now be adopted: the 409 'already configured in CUCM' response triggers a confirm popup ('Add to list and manage'); on confirm POST /api/phones with adopt=true creates the row as state waiting_reg with preexisting=true and does NOT call addPhone or change CUCM config (only the later stage steps set the load + reset). Adopted phones are never auto-deleted (finish checks preexisting). Supersedes the v1.0.11 hard refusal.
 - **v1.4.2** Fixed the missing 'Delete from CUCM' button: the actions cell had white-space:nowrap, so with Cancel + Automate the third button was pushed past the cell edge and clipped by the card. Actions are now a vertical stack (`<div class=btns>`, flex column, full-width buttons) and Delete is a red-outline button, visible whenever the phone is not busy adding/upgrading, including after Done.
 - **v1.4.1** Automation now honors the row dropdowns: firmware picked in Stage 1 / Stage 2 dropdowns is used first; empty Stage 1 -> latest on CUCM, empty Stage 2 -> preferred MPP from Settings; refuses only if none of these exist. `auto_plan(p, pick1, pick2)`, GET auto-plan?s1=&s2=, POST /auto body {stage1,mpp}. Confirm dialog explains the rule.
 - **v1.4.0** (1) Duplicate MAC: adding a MAC already in the list shows a popup with its model/status/IP/firmware and a 'Show it' button that scrolls to and flashes the row (client check; server 409 message also names the row). (2) One-button AUTOMATION per phone: 'Automate' button (and 'Auto-upgrade' checkbox next to Add phone). Plan = latest CUCM firmware for the model (highest version number among the loads the dropdown offers, `ver_key`) for Stage 1, then the MPP load from Settings for Stage 2; the click shows the plan in a confirm dialog and refuses if no CUCM load / no MPP load is configured. `auto_step` (monitor, after evaluate) starts each stage when the phone is ready/stage2_ready; Stage 1 is skipped when the phone already runs that load or newer (`is_current_or_newer`, never downgrades; waits up to 90s for the version read). Automation never deletes the phone (`finish`: not deleted when auto); done rows say 'still in CUCM, delete it when you are ready' and the 'Delete from CUCM' button now stays visible after Done (was hidden). Stop automation / Cancel / re-open Stage 1 turn it off; a stage that errors pauses it (Retry continues). Phone fields: `auto`, `auto_plan`. Endpoints: GET /api/phones/{mac}/auto-plan, POST /auto, POST /auto/stop.

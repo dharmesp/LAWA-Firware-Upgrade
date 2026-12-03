@@ -405,6 +405,7 @@ class AddIn(BaseModel):
     model: str
     ip: str = ""
     auto: bool = False
+    adopt: bool = False        # phone already exists in CUCM: manage it without adding or changing its configuration
 
 
 def norm_mac(s):
@@ -460,7 +461,7 @@ async def add_phone(body: AddIn):
         exists = await exists_batched(c, "SEP" + mac)
     except Exception as e:
         raise HTTPException(502, f"Could not check CUCM for SEP{mac}: {e}")
-    if exists:
+    if exists and not body.adopt:
         raise HTTPException(409, f"SEP{mac} is already configured in CUCM. It was not added or changed. "
                                  "Remove it in CUCM first if you want the app to manage it.")
     p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
@@ -471,6 +472,11 @@ async def add_phone(body: AddIn):
     if plan:
         log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
     phones[mac] = p
+    if exists:
+        p.update(preexisting=True, state="waiting_reg", detail="Already in CUCM - waiting for phone to register...")
+        log(p, "Phone already existed in CUCM - adopted as is (configuration not changed, will not be deleted automatically)")
+        save_phones()
+        return p
     save_phones()
     asyncio.create_task(do_add(p, c))
     return p

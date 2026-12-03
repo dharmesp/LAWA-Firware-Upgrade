@@ -304,14 +304,14 @@ async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{
 function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="logout()">Sign out</button>';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
 async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
-async function addOne(mac,model,ip,auto){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip,auto:!!auto})})}
+async function addOne(mac,model,ip,auto,adopt){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip,auto:!!auto,adopt:!!adopt})})}
 function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
 function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}
 setThemeLabel();
 function clearMac(){el('mac').value=''}
 clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
 el('add').onclick=async()=>{el('addmsg').textContent='';const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
- try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked);toast('Phone added to CUCM'+(el('autoadd').checked?' - automation on':''),'ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
+ try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked);toast('Phone added to CUCM'+(el('autoadd').checked?' - automation on':''),'ok');el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
@@ -390,6 +390,8 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
  else if(!['cancelled','error','done','gone'].includes(st))h2=p.auto?'<span class=autot>AUTO</span> <span class=lock>runs after Stage 1</span>':'<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
+function existsInCucm(mm){dialog('Phone already exists in CUCM','<b>SEP'+esc(mm)+'</b> is already configured in CUCM (someone added it).<div class="mut" style="margin-top:8px">The app can still manage it for the upgrade. Its CUCM configuration is <b>not changed</b> - the app only sets the firmware load and resets the phone. It is <b>never deleted automatically</b>.</div>',
+  [['Cancel',closeDlg],['Add to list and manage',async()=>{closeDlg();try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked,true);toast('Existing CUCM phone added to the list','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}},'p']])}
 function dupPhone(mm){const p=lastList.find(x=>x.mac==mm);closeDlg();
  dialog('Phone already in the list','<b>SEP'+esc(mm)+'</b> is already being managed here:<div class="dupbox"><div><span>Model</span>'+esc(p.model)+'</div><div><span>Status</span>'+esc(p.state)+' - '+esc(p.detail||'')+'</div><div><span>IP</span>'+esc(p.ip||'-')+'</div><div><span>Firmware</span>'+esc(p.active||p.cucm_load||'-')+'</div></div>',
   [['OK',closeDlg],['Show it',()=>{closeDlg();const r=rows[mm];if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}},'p']]);el('mac').select()}
