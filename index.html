@@ -176,6 +176,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 #login .srow{display:flex;gap:8px}#login .srow input{flex:1;font-size:13px;padding:8px 10px;cursor:text}
 #login .srow button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#e8eefc;font-weight:600;cursor:pointer;min-width:74px}#login .srow button:hover{background:rgba(255,255,255,.16)}
 #login .sn{margin-top:5px;font-size:11.5px;color:#7f92b8;overflow-wrap:anywhere}
+.pager{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:8px 2px;font-size:12.5px;color:var(--mut,#64748b)}.pager:empty{display:none}.pager button{padding:4px 10px}.pager button:disabled{opacity:.4;cursor:default}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -208,14 +209,16 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 <main>
 <section id="a" class="hid">
  <div class="card" style="padding:10px 12px"><div class="bar">
-  <input id="aq" placeholder="Search phone, IP, firmware, user..." size="34" oninput="renderAudit()" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
-  <select id="ag" onchange="renderAudit()"><option value="">All events</option><option value="add">Phone added</option><option value="reg">Registered / IP</option><option value="s1">Stage 1</option><option value="s2">Stage 2</option><option value="done">Completed</option><option value="del">Deleted / cancelled</option><option value="err">Errors</option><option value="auto">Automation</option><option value="usr">Sign-ins and users</option></select>
-  <select id="alim" onchange="loadAudit()"><option value="200">Last 200</option><option value="500" selected>Last 500</option><option value="2000">Last 2000</option><option value="20000">Everything</option></select>
+  <input id="aq" placeholder="Search phone, IP, firmware, user..." size="34" oninput="aPage=0;renderAudit()" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
+  <select id="ag" onchange="aPage=0;renderAudit()"><option value="">All events</option><option value="add">Phone added</option><option value="reg">Registered / IP</option><option value="s1">Stage 1</option><option value="s2">Stage 2</option><option value="done">Completed</option><option value="del">Deleted / cancelled</option><option value="err">Errors</option><option value="auto">Automation</option><option value="usr">Sign-ins and users</option></select>
+  <select id="apg" onchange="aPage=0;renderAudit()" title="Rows per page"><option value="25">25 per page</option><option value="50" selected>50 per page</option><option value="100">100 per page</option><option value="250">250 per page</option></select>
   <button onclick="loadAudit()">Refresh</button><a class="btnlink" href="/api/audit/export">Export CSV</a><span id="acount" class="mut"></span>
  </div></div>
+ <div class="pager" id="apager"></div>
  <div class="tw"><table class="aud"><colgroup><col style="width:150px"><col style="width:150px"><col style="width:140px"><col><col style="width:110px"></colgroup>
   <thead><tr><th>Date / time</th><th>Phone</th><th>Event</th><th>Details</th><th>By</th></tr></thead><tbody id="arows"></tbody></table></div>
- <div class="mut" style="margin:8px 4px">Times are shown in this computer's local time. The log is kept on disk and survives restarts and updates.</div>
+ <div class="pager" id="apager2"></div>
+ <div class="mut" style="margin:8px 4px">Times are shown in this computer's local time. Only the last 7 days are kept; older entries are purged automatically.</div>
 </section>
 <section id="h" class="hid">
  <div class="bar" style="margin-bottom:8px"><a class="btnlink" href="/api/help" target="_blank">Open in a new tab</a><span class="mut">Quick-start guide for the team - how the upgrade flow works, step by step</span></div>
@@ -339,13 +342,20 @@ let auditRows=[];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtT(sec){const d=new Date(sec*1000),p=n=>String(n).padStart(2,'0');let h=d.getHours();const ap=h>=12?'PM':'AM';h=h%12||12;return p(d.getDate())+'-'+MON[d.getMonth()]+'-'+String(d.getFullYear()).slice(-2)+' : '+p(h)+':'+p(d.getMinutes())+' '+ap}
 const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],denied:['Blocked IP','bad','usr'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr']};
-async function loadAudit(){try{auditRows=await api('/api/audit?limit='+el('alim').value)}catch(e){toast(e.message,'bad');return}renderAudit()}
-function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').value;let last='',h='';let n=0;
- for(const r of auditRows){const m=AEV[r.ev]||[r.ev,'',''];if(g&&m[2]!=g)continue;
-  const hay=(r.mac+' '+r.model+' '+r.text+' '+r.user+' '+m[0]).toLowerCase();if(q&&!hay.includes(q))continue;n++;
+async function loadAudit(){try{auditRows=await api('/api/audit?limit=20000')}catch(e){toast(e.message,'bad');return}renderAudit()}
+let aPage=0;
+function auditGo(d){aPage=Math.max(0,aPage+d);renderAudit()}
+function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').value;let last='',h='';
+ const rows=auditRows.filter(r=>{const m=AEV[r.ev]||[r.ev,'',''];if(g&&m[2]!=g)return false;
+  return !q||(r.mac+' '+r.model+' '+r.text+' '+r.user+' '+m[0]).toLowerCase().includes(q)});
+ const per=+el('apg').value,pages=Math.max(1,Math.ceil(rows.length/per));if(aPage>=pages)aPage=pages-1;
+ const n=rows.length,from=aPage*per;
+ for(const r of rows.slice(from,from+per)){const m=AEV[r.ev]||[r.ev,'',''];
   const day=fmtT(r.t).split(' : ')[0];if(day!=last){last=day;h+='<tr><td class="dayrow" colspan="5">'+day+'</td></tr>'}
   h+='<tr><td class="tm">'+esc(fmtT(r.t).split(' : ')[1])+'</td><td>'+(r.mac?'<b>'+esc(r.mac)+'</b><br><small>'+esc(r.model||'')+'</small>':'<span class="mut">-</span>')+'</td><td><span class="b '+m[1]+'">'+esc(m[0])+'</span></td><td>'+esc(r.text)+'</td><td>'+esc(r.user||'')+'</td></tr>'}
- el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+' of '+auditRows.length+' events'}
+ el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+(n==auditRows.length?'':' of '+auditRows.length)+' events (last 7 days)';
+ const pg=n?'<button onclick="aPage=0;renderAudit()"'+(aPage?'':' disabled')+'>&laquo;</button><button onclick="auditGo(-1)"'+(aPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(aPage+1)+' / '+pages+'</span><button onclick="auditGo(1)"'+(aPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="aPage='+(pages-1)+';renderAudit()"'+(aPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
+ el('apager').innerHTML=pg;el('apager2').innerHTML=pg}
 setInterval(()=>{if(!el('a').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
 let users=[],me=null,started=false;
 function renderNet(){const n=settings.net||{};const urls=[location.protocol+'//'+n.hostname+':'+n.port].concat((n.ips||[]).map(i=>location.protocol+'//'+i+':'+n.port));

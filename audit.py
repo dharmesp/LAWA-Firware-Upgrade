@@ -1,6 +1,7 @@
 """Audit trail: one JSON line per high-level event (phone added, IP, stage 1/2, completed, deleted, sign-ins...).
 
 audit.jsonl is append-only, kept across updates, and read back for the Audit log page / CSV export.
+Only the last KEEP_DAYS days are kept; older entries are purged automatically.
 """
 import csv
 import io
@@ -11,8 +12,9 @@ from pathlib import Path
 
 F = Path(__file__).parent / "audit.jsonl"
 _lock = threading.Lock()
-MAX_LINES = 20000
-KEEP_LINES = 10000
+MAX_LINES = 20000                # safety cap on file size
+KEEP_DAYS = 7                    # entries older than this are purged
+_last_trim = [0.0]
 
 
 def add(ev, text, mac="", model="", user="system"):
@@ -22,30 +24,46 @@ def add(ev, text, mac="", model="", user="system"):
             f.write(json.dumps(rec) + "\n")
     except Exception as e:           # auditing must never break an upgrade
         print("audit write failed:", e)
+    if time.time() - _last_trim[0] > 3600:      # purge old entries about once an hour while running
+        trim()
 
 
 def read(limit=500):
-    """Newest first."""
+    """Newest first, last KEEP_DAYS days only."""
     try:
         with _lock:
             lines = F.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return []
     out = []
+    cut = time.time() - KEEP_DAYS * 86400
     for ln in reversed(lines[-max(1, min(limit, MAX_LINES)):]):
         try:
-            out.append(json.loads(ln))
+            r = json.loads(ln)
         except Exception:
-            pass
+            continue
+        if r.get("t", 0) >= cut:
+            out.append(r)
     return out
 
 
 def trim():
+    """Purge entries older than KEEP_DAYS (and cap the file size as a safety net)."""
+    _last_trim[0] = time.time()
     try:
         with _lock:
             lines = F.read_text(encoding="utf-8").splitlines()
-            if len(lines) > MAX_LINES:
-                F.write_text("\n".join(lines[-KEEP_LINES:]) + "\n", encoding="utf-8")
+            cut = time.time() - KEEP_DAYS * 86400
+            keep = []
+            for ln in lines:
+                try:
+                    if json.loads(ln).get("t", 0) >= cut:
+                        keep.append(ln)
+                except Exception:
+                    pass
+            keep = keep[-MAX_LINES:]
+            if len(keep) != len(lines):
+                F.write_text("".join(x + "\n" for x in keep), encoding="utf-8")
     except Exception:
         pass
 
