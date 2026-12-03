@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.0)
+## Current state (v1.8.1)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.1** Usernames were already case-insensitive (login matches ignoring case and surrounding spaces; duplicates differing only by case are refused; passwords stay case-sensitive). The Audit log now records the account's real spelling for sign-ins instead of what was typed.
 - **v1.8.0** Help + share link. (1) 'Help' tab for every signed-in user: iframe of GET /api/help, which serves docs/Team-Quick-Start.html (kept up to date through the updater) with the app's real address filled in (the yellow <PC-NAME> placeholder is replaced by this PC's local-network URL plus the PC-name URL; values HTML-escaped); 'Open in a new tab' link. (2) Login screen shows 'Share this app with your team' with the app's local-network URL and a Copy button (clipboard API with execCommand fallback) via public GET /api/auth/info ({url: https://<LAN IP>:<port>, name: https://<PC name>:<port>}). `primary_ip()` finds the PC's outbound address with a UDP connect (nothing is sent), falls back to local_ips(); Settings > Network access lists it first. make_cert.py now also puts that primary address in the certificate SAN (cert regenerates automatically on the next run.bat when addresses change).
 - **docs** (no version bump) `docs/Team-Quick-Start.html`: self-contained onboarding guide for the team (sign-in + forced password change, add phone, registration, Stage 1/2, Automate, finishing, reading the screen, troubleshooting, admin first-time setup). Also published as a private claude.ai artifact (owner-only until the owner shares it from its page). Replace the yellow placeholder `<PC-NAME>` with the real app address before sharing. Update it when the UI flow changes.
 - **v1.7.1** Fix: the forced 'Set your own password' screen had no way out. It now has a 'Cancel and sign out' button (uses POST /api/auth/logout, which is allowed while a password change is pending; the temporary password stays valid) and a Show/Hide toggle for the new password fields. If someone is stuck on an older version: restart the app (sessions are in memory) or clear the site's cookies.
