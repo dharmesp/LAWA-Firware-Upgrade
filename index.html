@@ -241,6 +241,9 @@ html:not(.railpin) #rail:not(:hover) .clk{font-size:10.5px;text-align:center;pad
 #appbg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#050a16}
 #appbg::after{content:"";position:absolute;inset:0;background:rgba(243,245,249,.87)}[data-theme=dark] #appbg::after{background:rgba(14,19,27,.62)}
 body.locked #appbg{display:none}
+.own{display:inline-flex;align-items:center;gap:6px;margin-top:5px;padding:2px 10px 2px 3px;border-radius:999px;background:var(--soft);border:1px solid var(--bd2);font-size:11px;font-weight:600;color:var(--tx);cursor:pointer;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.own:hover{border-color:var(--pri)}
+.own .a{flex:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-size:8.5px;font-weight:700;display:grid;place-items:center}
+.own.none{color:var(--warn)}.own.none .a{background:#f59e0b}.own.hid{display:none}
 </style></head><body>
 <div id="login" class="hid"><div class="bg bgx"><i class="sc s0"></i><i class="sc s1"></i><i class="sc s2"></i><i class="sc s3"></i><i class="sc s4"></i><i class="sc s5"></i></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -295,6 +298,7 @@ body.locked #appbg{display:none}
   </div>
   <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" name="bulk-entry" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
  </div>
+ <div class="bar hid" id="ownbar" style="margin:0 2px 8px"><span class="mut">Show</span><select id="ownf" onchange="render(lastList)" title="Filter the list by owner"><option value="">All users</option></select><span class="mut" id="owncount"></span></div>
  <div class="tw"><table><colgroup><col style="width:16%"><col style="width:15%"><col style="width:16%"><col style="width:21%"><col style="width:20%"><col style="width:12%"></colgroup><thead><tr><th>Phone</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
@@ -404,18 +408,18 @@ async function testSettings(){await saveSettings();const c=el('testcard'),o=el('
 let auditRows=[];
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function fmtT(sec){const d=new Date(sec*1000),p=n=>String(n).padStart(2,'0');let h=d.getHours();const ap=h>=12?'PM':'AM';h=h%12||12;return p(d.getDate())+'-'+MON[d.getMonth()]+'-'+String(d.getFullYear()).slice(-2)+' : '+p(h)+':'+p(d.getMinutes())+' '+ap}
-const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],denied:['Blocked IP','bad','usr'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr']};
+const AEV={added:['Phone added','pri','add'],adopted:['Existing phone added','pri','add'],registered:['Registered','ok','reg'],ip:['Got IP','','reg'],s1_start:['Stage 1 started','pri','s1'],s1_skip:['Stage 1 skipped','','s1'],s1_done:['Stage 1 complete','ok','s1'],s2_start:['Stage 2 started','pri','s2'],s2_done:['Stage 2 complete','ok','s2'],completed:['Completed','ok','done'],deleted:['Deleted from CUCM','warn','del'],cancelled:['Cancelled','warn','del'],dismissed:['Removed from list','','del'],error:['Error','bad','err'],auto_on:['Automation on','pri','auto'],auto_off:['Automation off','','auto'],denied:['Blocked IP','bad','usr'],login:['Sign-in','','usr'],login_fail:['Failed sign-in','bad','usr'],user:['User change','','usr'],owner:['Owner changed','','usr']};
 async function loadAudit(){try{auditRows=await api('/api/audit?limit=20000')}catch(e){toast(e.message,'bad');return}renderAudit()}
 let aPage=0;
 function auditGo(d){aPage=Math.max(0,aPage+d);renderAudit()}
 function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').value;let last='',h='';
  const rows=auditRows.filter(r=>{const m=AEV[r.ev]||[r.ev,'',''];if(g&&m[2]!=g)return false;
-  return !q||(r.mac+' '+r.model+' '+r.text+' '+r.user+' '+m[0]).toLowerCase().includes(q)});
+  return !q||(r.mac+' '+r.model+' '+r.text+' '+r.user+' '+(r.owner||'')+' '+m[0]).toLowerCase().includes(q)});
  const per=+el('apg').value,pages=Math.max(1,Math.ceil(rows.length/per));if(aPage>=pages)aPage=pages-1;
  const n=rows.length,from=aPage*per;
  for(const r of rows.slice(from,from+per)){const m=AEV[r.ev]||[r.ev,'',''];
   const day=fmtT(r.t).split(' : ')[0];if(day!=last){last=day;h+='<tr><td class="dayrow" colspan="5">'+day+'</td></tr>'}
-  h+='<tr><td class="tm">'+esc(fmtT(r.t).split(' : ')[1])+'</td><td>'+(r.mac?'<b>'+esc(r.mac)+'</b><br><small>'+esc(r.model||'')+'</small>':'<span class="mut">-</span>')+'</td><td><span class="b '+m[1]+'">'+esc(m[0])+'</span></td><td>'+esc(r.text)+'</td><td>'+esc(r.user||'')+'</td></tr>'}
+  h+='<tr><td class="tm">'+esc(fmtT(r.t).split(' : ')[1])+'</td><td>'+(r.mac?'<b>'+esc(r.mac)+'</b><br><small>'+esc(r.model||'')+(me&&me.role=='admin'&&r.owner?' &middot; '+esc(r.owner):'')+'</small>':'<span class="mut">-</span>')+'</td><td><span class="b '+m[1]+'">'+esc(m[0])+'</span></td><td>'+esc(r.text)+'</td><td>'+esc(r.user||'')+'</td></tr>'}
  el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+(n==auditRows.length?'':' of '+auditRows.length)+' events (last 7 days)';
  const pg=n?'<button onclick="aPage=0;renderAudit()"'+(aPage?'':' disabled')+'>&laquo;</button><button onclick="auditGo(-1)"'+(aPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(aPage+1)+' / '+pages+'</span><button onclick="auditGo(1)"'+(aPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="aPage='+(pages-1)+';renderAudit()"'+(aPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
  el('apager').innerHTML=pg;el('apager2').innerHTML=pg}
@@ -483,12 +487,12 @@ async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?mod
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
-function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=phone><b class=mac></b><br><small class=model></small><div class=iprow><a class=ip target=_blank></a><button class=rip title="Ask CUCM for the IP again">&#8635;</button></div><div class=ipw></div><small class=age></small></td>
+function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=phone><b class=mac></b><br><small class=model></small><div class="own hid" title="Owner - click to reassign"></div><div class=iprow><a class=ip target=_blank></a><button class=rip title="Ask CUCM for the IP again">&#8635;</button></div><div class=ipw></div><small class=age></small></td>
 <td class="cu"><span class="b cucm"></span><div><small class=cl></small></div><button class=rreg title="Ask CUCM for this phone's registration status right now">&#8635; Check now</button><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td class=fw><div class=act><span class=actv></span><span class=actw></span></div><div class=fwx><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small><div class=detail></div><div class=err></div></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td class=ac><div class=btns></div><a class=lglink>log</a></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
- tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
+ tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);tr.querySelector('.own').onclick=()=>ownerDialog(p.mac);
  tr.querySelector('.rreg').onclick=async()=>{const b=tr.querySelector('.rreg');b.disabled=true;b.innerHTML='<span class=sp></span> asking CUCM...';
   const r=await act(()=>api('/api/phones/'+p.mac+'/refresh',{method:'POST'}),null,'CUCM check failed');b.disabled=false;b.innerHTML='&#8635; Check now';
   if(r)toast(r.found?'CUCM says: '+r.status+(r.ip?' - '+r.ip:''):'CUCM has no registration record for this phone yet',r.found&&r.status=='Registered'?'ok':'')};
@@ -541,7 +545,7 @@ async function refreshIp(mac,tr){const b=tr.querySelector('.rip');b.disabled=tru
 function setT(n,t){t=t||'';if(n.textContent!==t){const first=n.textContent==='';n.textContent=t;if(!first||t){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}}
 setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m],a=tr.querySelector('.age');if(tr._chk){const s=Math.max(0,Math.round(now-tr._chk));a.textContent='checked '+(s<2?'just now':s+'s ago')}else a.textContent=''}},1000);
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
- q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
+ q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');ownUI(tr,p);
  setH(q('.hb'),hbSvg(p));setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.rreg').classList.toggle('hid',['adding','cancelled','gone','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
  {const k=q('.cl');if(['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at){if(k.firstChild)k.textContent=''}
  else{let e=k.firstChild;if(!e||!e.classList||!e.classList.contains('ck')){k.textContent='';e=document.createElement('span');e.className='ck';e.innerHTML='<i></i><u></u>';k.append(e)}
@@ -585,6 +589,17 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
 function existsInCucm(mm){dialog('Phone already exists in CUCM','<b>SEP'+esc(mm)+'</b> is already configured in CUCM (someone added it).<div class="mut" style="margin-top:8px">The app can still manage it for the upgrade. Its CUCM configuration is <b>not changed</b> - the app only sets the firmware load and resets the phone. It is <b>never deleted automatically</b>.</div>',
   [['Cancel',closeDlg],['Add to list and manage',async()=>{closeDlg();try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked,true);toast('Existing CUCM phone added to the list','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}},'p']])}
+/* Every user works on their own list; admins see all phones with an owner tag and can filter or reassign. */
+function ownMatch(p){const f=el('ownf').value;if(!f||!me||me.role!='admin')return true;const b=(p.by||'').toLowerCase();return f=='@me'?b==me.username.toLowerCase():f=='@none'?!b:b==f.toLowerCase()}
+function ownUI(tr,p){const o=tr.querySelector('.own'),adm=!!me&&me.role=='admin';o.classList.toggle('hid',!adm);if(adm){const n=p.by||'';o.classList.toggle('none',!n);o.innerHTML='<span class="a">'+(n?esc(n.slice(0,2).toUpperCase()):'?')+'</span>'+(n?esc(n):'Unassigned')}tr.classList.toggle('hid',!ownMatch(p))}
+function buildOwnFilter(list){const bar=el('ownbar'),adm=!!me&&me.role=='admin';bar.classList.toggle('hid',!adm);if(!adm)return;
+ const names=[...new Set(list.map(p=>p.by||'').filter(Boolean))].sort((a,b)=>a.toLowerCase()<b.toLowerCase()?-1:1),none=list.some(p=>!p.by),key=names.join('|')+'#'+none;if(bar.dataset.k===key)return;bar.dataset.k=key;
+ const f=el('ownf'),cur=f.value;f.replaceChildren();const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;f.append(o)};
+ add('','All users');add('@me','Mine');if(none)add('@none','Unassigned');for(const n of names)if(n.toLowerCase()!=me.username.toLowerCase())add(n,n);
+ f.value=[...f.options].some(o=>o.value==cur)?cur:''}
+async function ownerDialog(mac){const p=lastList.find(x=>x.mac==mac);if(!p)return;let us;try{us=await api('/api/users')}catch(e){toast(e.message,'bad');return}
+ dialog('Owner of SEP'+mac,'<div class="pwf"><label>Who is working on this phone?</label><select id="ownsel"><option value="">Unassigned (admins only)</option>'+us.map(u=>'<option value="'+esc(u.username)+'"'+((p.by||'').toLowerCase()==u.username.toLowerCase()?' selected':'')+'>'+esc(u.username)+' ('+esc(u.role)+')</option>').join('')+'</select></div>',
+  [['Cancel',closeDlg],['Save',async()=>{try{await api('/api/phones/'+mac+'/owner',{method:'PUT',body:JSON.stringify({owner:el('ownsel').value})});closeDlg();toast('Owner updated','ok')}catch(e){toast(e.message,'bad')}},'p']])}
 function dupPhone(mm){const p=lastList.find(x=>x.mac==mm);closeDlg();
  dialog('Phone already in the list','<b>SEP'+esc(mm)+'</b> is already being managed here:<div class="dupbox"><div><span>Model</span>'+esc(p.model)+'</div><div><span>Status</span>'+esc(p.state)+' - '+esc(p.detail||'')+'</div><div><span>IP</span>'+esc(p.ip||'-')+'</div><div><span>Firmware</span>'+esc(p.active||p.cucm_load||'-')+'</div></div>',
   [['OK',closeDlg],['Show it',()=>{closeDlg();const r=rows[mm];if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}},'p']]);el('mac').select()}
@@ -612,8 +627,8 @@ async function reopenStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/
 async function skipStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/skip',{method:'POST'}),'Stage 1 skipped for '+p.mac,'Cannot skip Stage 1')}
 let phoneState={};
 let lastList=[];function refreshRow(mac){const pp=lastList.find(x=>x.mac==mac);if(pp)upd(pp)}
-function render(list){lastList=list;const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}
- for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}el('empty').classList.toggle('hid',list.length>0)}
+function render(list){lastList=list;buildOwnFilter(list);const seen=new Set();phoneState={};for(const p of list){seen.add(p.mac);phoneState[p.mac]=p.state;try{upd(p)}catch(e){console.error('row update failed',p.mac,e);if(!window._rowErr){window._rowErr=1;toast('Display error: '+e.message,'bad')}}}
+ for(const m in rows)if(!seen.has(m)){rows[m].remove();delete rows[m];delete sel[m]}const vis=list.filter(ownMatch).length;el('owncount').textContent=vis==list.length?list.length+' phones':vis+' of '+list.length+' phones';el('empty').classList.toggle('hid',vis>0)}
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;el('toasts').append(t);setTimeout(()=>t.remove(),4000)}
 async function act(fn,okMsg,failTitle){try{const r=await fn();if(okMsg)toast(okMsg,'ok');return r}catch(e){dialog(failTitle||'Action failed','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}}
 window.addEventListener('unhandledrejection',e=>{dialog('Something went wrong','<div style="color:#b91c1c">'+esc(e.reason&&e.reason.message||e.reason)+'</div>',[['OK',closeDlg,'p']])});

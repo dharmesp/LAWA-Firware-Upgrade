@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.24)
+## Current state (v1.8.25)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.25** Per-user phone lists. Each phone's 'by' is its owner. Users see and can act on only their own phones; admins see all, with an owner chip in the Phone cell (click to reassign, PUT /api/phones/{mac}/owner, admin only) and a Show filter (All users / Mine / Unassigned / each user). Enforced on the server: guard middleware returns 403 for any /api/phones/{mac}/... of someone else's phone, GET /api/phones and the /api/stream live feed are filtered (visible/owns helpers), adding a MAC owned by someone else answers 'already being managed by NAME - ask an administrator to reassign it' with no other details. Phones from before this version have no owner = 'Unassigned', admin-only until assigned. Audit entries now carry 'owner'; users see only entries for their own phones and their own actions (list and CSV), admins see everything and an owner name next to the phone. CUCM polling is unchanged (still one batch for all phones). Decisions: deleted user's phones stay with their name until reassigned; Automate runs as the phone's owner.
 - **v1.8.24** Dark theme is the default for everyone (previously it followed the computer's colour setting). The Light/Dark button still works and the choice is remembered per browser (pu-theme), so anyone who already picked a theme keeps it.
 - **v1.8.23** The sign-in background carries on behind the app after login: a fixed #appbg layer (z-index -1) uses the same six scenes (shared .bgx CSS) under a translucent wash of the theme colour (87% light / 62% dark) so tables and text stay readable; the scene follows the sign-in one and changes about every 48 s inside the app (12 s on the sign-in page). Cards, tables, header and menu stay solid.
 - **v1.8.22** Removed the animated demo progress box (four SEP... bars) from the sign-in page.

@@ -65,8 +65,22 @@ async def guard(request: Request, call_next):
             return JSONResponse({"detail": "Choose a new password first", "code": "must_change"}, status_code=403)
         if path.startswith(ADMIN_ONLY) and me["role"] != "admin":
             return JSONResponse({"detail": "Administrator access required"}, status_code=403)
+        mm = re.match(r"/api/phones/([^/]+)", path)
+        if mm and me["role"] != "admin":                    # users may only touch their own phones
+            q = phones.get(mm.group(1).upper())
+            if q and not owns(q, me):
+                return JSONResponse({"detail": "This phone belongs to another user"}, status_code=403)
         request.state.me = me
     return await call_next(request)
+
+
+def owns(p, me):
+    return (p.get("by") or "").lower() == (me.get("username") or "").lower()
+
+
+def visible(p, me):
+    """Admins see every phone; users see only the phones they added."""
+    return me.get("role") == "admin" or owns(p, me)
 
 
 # ---------------- IP allow-list ("little firewall") ----------------
@@ -274,7 +288,7 @@ def save_phones():
 
 def aud(p, ev, text, user="system"):
     """High-level audit trail entry for a phone (shown on the Audit log page)."""
-    audit.add(ev, text, p.get("mac", ""), p.get("model", ""), user)
+    audit.add(ev, text, p.get("mac", ""), p.get("model", ""), user, owner=p.get("by", ""))
 
 
 def me_of(request):
@@ -609,6 +623,9 @@ async def add_phone(body: AddIn, request: Request):
     mac = norm_mac(body.mac)
     if body.model not in MODELS:
         raise HTTPException(400, "Unknown model")
+    if mac in phones and phones[mac]["state"] != "removed" and not visible(phones[mac], request.state.me):
+        raise HTTPException(409, f"SEP{mac} is already being managed by {phones[mac].get('by') or 'an administrator'}. "
+                                 "Ask an administrator to reassign it to you.")
     if mac in phones and phones[mac]["state"] != "removed":
         raise HTTPException(409, f"SEP{mac} is already in the list below ({phones[mac]['model']}, {phones[mac]['detail'] or phones[mac]['state']}).")
     c = cucm()
@@ -1113,8 +1130,30 @@ async def remove(mac: str, request: Request, cucm_too: bool = False):
 
 
 @app.get("/api/phones")
-def list_phones():
-    return list(phones.values())
+def list_phones(request: Request):
+    me = request.state.me
+    return [p for p in phones.values() if visible(p, me)]
+
+
+@app.put("/api/phones/{mac}/owner")
+async def set_owner(mac: str, body: dict, request: Request):
+    """Admin only: give a phone to another user (or to nobody = 'Unassigned', visible to admins only)."""
+    me = request.state.me
+    if me["role"] != "admin":
+        raise HTTPException(403, "Administrator access required")
+    p = get_phone(mac)
+    new = str(body.get("owner") or "").strip()
+    real = next((u for u in auth.users if u.lower() == new.lower()), None) if new else ""
+    if new and not real:
+        raise HTTPException(400, f"No such user: {new}")
+    old = p.get("by") or ""
+    if old == real:
+        return p
+    p["by"] = real
+    log(p, f"Owner changed from {old or 'unassigned'} to {real or 'unassigned'} by {me['username']}")
+    aud(p, "owner", f"Owner changed: {old or 'unassigned'} -> {real or 'unassigned'}", me["username"])
+    save_phones()
+    return p
 
 
 # ---------------- monitor loop ----------------
@@ -1339,26 +1378,33 @@ def help_page(request: Request):
     return HTMLResponse(page)
 
 
+def _audit_who(request):
+    me = request.state.me
+    return None if me["role"] == "admin" else me["username"]
+
+
 @app.get("/api/audit")
-def audit_list(limit: int = 500):
-    return audit.read(limit)
+def audit_list(request: Request, limit: int = 500):
+    return audit.read(limit, _audit_who(request))
 
 
 @app.get("/api/audit/export")
-def audit_export():
+def audit_export(request: Request):
     from fastapi.responses import Response
-    return Response(audit.to_csv(), media_type="text/csv",
+    return Response(audit.to_csv(who=_audit_who(request)), media_type="text/csv",
                     headers={"Content-Disposition": "attachment; filename=audit-log.csv"})
 
 
 @app.get("/api/stream")
-async def stream():
+async def stream(request: Request):
+    me = request.state.me
+
     async def gen():
         seen = -1
         while not shutting_down:
             if seen != version:
                 seen = version
-                yield f"data: {json.dumps(list(phones.values()))}\n\n"
+                yield f"data: {json.dumps([p for p in phones.values() if visible(p, me)])}\n\n"
             else:
                 yield ": ping\n\n"
             await asyncio.sleep(1)

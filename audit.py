@@ -17,8 +17,8 @@ KEEP_DAYS = 7                    # entries older than this are purged
 _last_trim = [0.0]
 
 
-def add(ev, text, mac="", model="", user="system"):
-    rec = dict(t=int(time.time()), ev=ev, mac=mac, model=model, user=user or "system", text=text)
+def add(ev, text, mac="", model="", user="system", owner=""):
+    rec = dict(t=int(time.time()), ev=ev, mac=mac, model=model, user=user or "system", text=text, owner=owner or "")
     try:
         with _lock, F.open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec) + "\n")
@@ -28,22 +28,31 @@ def add(ev, text, mac="", model="", user="system"):
         trim()
 
 
-def read(limit=500):
-    """Newest first, last KEEP_DAYS days only."""
+def mine(r, who):
+    """Does this entry belong to user `who`? (their phone, or something they did themselves)"""
+    w = (who or "").lower()
+    return (r.get("owner") or "").lower() == w or (r.get("user") or "").lower() == w
+
+
+def read(limit=500, who=None):
+    """Newest first, last KEEP_DAYS days only. With `who`, only that user's entries (their phones and their own actions)."""
     try:
         with _lock:
             lines = F.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
         return []
+    limit = max(1, min(limit, MAX_LINES))
     out = []
     cut = time.time() - KEEP_DAYS * 86400
-    for ln in reversed(lines[-max(1, min(limit, MAX_LINES)):]):
+    for ln in reversed(lines if who else lines[-limit:]):
         try:
             r = json.loads(ln)
         except Exception:
             continue
-        if r.get("t", 0) >= cut:
+        if r.get("t", 0) >= cut and (not who or mine(r, who)):
             out.append(r)
+            if len(out) >= limit:
+                break
     return out
 
 
@@ -73,10 +82,10 @@ def stamp(t):
     return time.strftime("%d-%b-%y : %I:%M %p", time.localtime(t))
 
 
-def to_csv(limit=MAX_LINES):
+def to_csv(limit=MAX_LINES, who=None):
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Time", "Phone (MAC)", "Model", "Event", "Details", "By"])
-    for r in read(limit):
+    for r in read(limit, who):
         w.writerow([stamp(r["t"]), r.get("mac", ""), r.get("model", ""), r["ev"], r["text"], r.get("user", "")])
     return buf.getvalue()
