@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAWA Firmware Upgrade - Team Quick Start</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--tx:#1b2433;--mut:#5d6b82;--bd:#dfe5ef;--pri:#2563eb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--soft:#f1f5fb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.6 "Segoe UI Variable","Segoe UI",system-ui,-apple-system,sans-serif}
+a{color:var(--pri)}
+.hero{background:linear-gradient(135deg,#0a1430,#1b3a8a 55%,#0e7490);color:#fff;padding:44px 20px 70px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(circle at 30% 20%,#000,transparent 75%);-webkit-mask-image:radial-gradient(circle at 30% 20%,#000,transparent 75%)}
+.wrap{max-width:980px;margin:0 auto;padding:0 20px;position:relative;z-index:1}
+.hero .wrap{padding:0}
+.badge{display:inline-block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;font-weight:700;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);padding:3px 12px;border-radius:99px}
+h1{font-size:38px;line-height:1.15;margin:14px 0 10px;letter-spacing:-.5px}
+.hero p{max-width:640px;color:#cfe0ff;font-size:16.5px;margin:0}
+.journey{margin:-38px auto 0;position:relative;z-index:2}
+.pipe{display:flex;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px 14px;box-shadow:0 10px 30px rgba(15,23,42,.1)}
+.stp{position:relative;flex:1 1 0;min-width:0;height:44px;line-height:44px;margin-left:-8px;padding:0 6px 0 20px;font-size:13px;font-weight:700;text-align:center;color:#fff;white-space:nowrap;overflow:hidden;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%,14px 50%)}
+.stp:first-child{margin-left:0;padding-left:8px;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,0 100%)}
+.stp:last-child{clip-path:polygon(0 0,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,0 100%,14px 50%)}
+.c1{background:linear-gradient(180deg,#64748b,#475569)}.c2{background:linear-gradient(180deg,#f59e0b,#d97706)}.c3{background:linear-gradient(180deg,#60a5fa,#2563eb)}.c4{background:linear-gradient(180deg,#8b5cf6,#6d28d9)}.c5{background:linear-gradient(180deg,#34d399,#16a34a)}
+.pipe small{display:none}
+nav.toc{margin:26px 0 8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 18px}
+nav.toc b{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--mut)}
+nav.toc ol{margin:8px 0 0;padding-left:20px;columns:2;column-gap:30px}
+nav.toc li{margin:2px 0}
+section{margin:26px 0}
+h2{font-size:22px;margin:0 0 4px;letter-spacing:-.2px}
+.step{display:flex;gap:16px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px 22px;margin:14px 0;box-shadow:0 1px 3px rgba(15,23,42,.05)}
+.num{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#06b6d4);color:#fff;font-weight:800;display:grid;place-items:center;font-size:17px}
+.step h3{margin:2px 0 8px;font-size:18px}
+.step p{margin:6px 0}
+.step ul,.step ol{margin:6px 0;padding-left:22px}
+.step li{margin:3px 0}
+.body{min-width:0;flex:1}
+.tip,.warn,.info{border-radius:10px;padding:10px 14px;margin:12px 0 4px;font-size:14px;border-left:4px solid}
+.tip{background:#ecfdf5;border-color:var(--ok)}.warn{background:#fffbeb;border-color:var(--warn)}.info{background:#eff6ff;border-color:var(--pri)}
+.tip b:first-child,.warn b:first-child,.info b:first-child{text-transform:uppercase;font-size:11.5px;letter-spacing:.6px}
+kbd,.btn{display:inline-block;font:600 12.5px/1.5 "Segoe UI",sans-serif;padding:1px 10px;border-radius:7px;border:1px solid #c9d3e3;background:#fff;box-shadow:0 1px 0 #c9d3e3;white-space:nowrap}
+.btn.p{background:var(--pri);border-color:var(--pri);color:#fff;box-shadow:0 1px 0 #1d4ed8}
+.btn.d{color:var(--bad);border-color:#f1b5b5}
+code{background:var(--soft);border:1px solid var(--bd);padding:1px 6px;border-radius:6px;font-size:13px}
+.ph{background:#fef08a;border-radius:4px;padding:0 5px;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;background:var(--card);border:1px solid var(--bd);border-radius:10px;overflow:hidden}
+th,td{padding:9px 12px;text-align:left;vertical-align:top;border-bottom:1px solid var(--bd)}
+th{background:var(--soft);font-size:12px;letter-spacing:.5px;text-transform:uppercase;color:var(--mut)}
+tr:last-child td{border-bottom:none}
+.demo{display:flex;margin:10px 0 4px;max-width:520px}
+.demo .s{flex:1;margin-left:-6px;height:26px;line-height:26px;font-size:10.5px;font-weight:700;text-align:center;color:#fff;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%,9px 50%);padding-left:8px}
+.demo .s:first-child{margin-left:0;clip-path:polygon(0 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,0 100%)}
+.g{background:linear-gradient(180deg,#34d399,#16a34a)}.b{background:linear-gradient(180deg,#60a5fa,#2563eb);animation:bl 1.1s ease-in-out infinite}.n{background:#cbd5e1;color:#64748b}.r{background:linear-gradient(180deg,#f87171,#dc2626);animation:bl .8s ease-in-out infinite}.a{background:linear-gradient(180deg,#fbbf24,#d97706)}.k{background:linear-gradient(180deg,#94a3b8,#64748b)}
+@keyframes bl{0%,100%{opacity:1}50%{opacity:.4}}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mini{background:var(--soft);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.mini h4{margin:0 0 4px;font-size:14px}
+.eta{height:12px;border-radius:99px;background:#dfe5ef;overflow:hidden;max-width:300px;margin:8px 0}.eta i{display:block;height:100%;width:62%;background:linear-gradient(90deg,#3b82f6,#22d3ee)}
+footer{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 40px}
+@media(max-width:760px){h1{font-size:28px}.two{grid-template-columns:1fr}nav.toc ol{columns:1}.step{flex-direction:column;gap:8px}.stp{font-size:11px;padding-left:14px}}
+@media print{body{background:#fff}.hero{background:#1b3a8a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.step,table,.pipe{box-shadow:none;break-inside:avoid}.stp,.demo .s,.num{-webkit-print-color-adjust:exact;print-color-adjust:exact}.b,.r{animation:none}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="wrap">
+  <span class="badge">Team onboarding</span>
+  <h1>LAWA Firmware Upgrade<br>Quick Start Guide</h1>
+  <p>Upgrade Cisco phones from CUCM firmware to Webex Calling (MPP) firmware, many phones at a time, from your browser. This guide takes you from your first sign-in to a finished phone.</p>
+</div></header>
+
+<div class="wrap">
+
+<div class="journey"><div class="pipe">
+  <span class="stp c1">1 &nbsp;Sign in</span><span class="stp c2">2 &nbsp;Add phone</span><span class="stp c3">3 &nbsp;Registers</span><span class="stp c4">4 &nbsp;Upgrade</span><span class="stp c5">5 &nbsp;Done</span>
+</div></div>
+
+<nav class="toc"><b>In this guide</b>
+<ol>
+  <li><a href="#before">Before you start</a></li>
+  <li><a href="#s1">Sign in and choose your password</a></li>
+  <li><a href="#s2">Add a phone</a></li>
+  <li><a href="#s3">Wait for it to register</a></li>
+  <li><a href="#s4">Stage 1 - CUCM firmware</a></li>
+  <li><a href="#s5">Stage 2 - MPP firmware</a></li>
+  <li><a href="#auto">The one-click way: Automate</a></li>
+  <li><a href="#finish">Finishing up</a></li>
+  <li><a href="#read">How to read the screen</a></li>
+  <li><a href="#trouble">If something looks wrong</a></li>
+  <li><a href="#admin">For admins: first-time setup</a></li>
+</ol></nav>
+
+<section id="before">
+  <h2>Before you start</h2>
+  <div class="step"><div class="num">&#10003;</div><div class="body">
+    <p>Ask your admin for these three things:</p>
+    <table>
+      <tr><th style="width:190px">You need</th><th>Details</th></tr>
+      <tr><td><b>The app address</b></td><td><span class="ph">https://&lt;PC-NAME&gt;:8080</span> (your admin will tell you the exact address). Open it in Chrome or Edge.</td></tr>
+      <tr><td><b>Your username</b></td><td>Created for you by an admin.</td></tr>
+      <tr><td><b>A temporary password</b></td><td>You will choose your own password the first time you sign in.</td></tr>
+    </table>
+    <div class="info"><b>Browser warning is normal</b><br>The app uses a self-signed security certificate, so your browser shows "Your connection is not private" the first time. Click <kbd>Advanced</kbd> then <kbd>Continue to ...</kbd>. The connection is still encrypted.</div>
+    <div class="warn"><b>Access denied?</b><br>The admin can limit the app to certain IP addresses. If you see "Access denied", you are on a network that is not on the list - ask your admin to add your address.</div>
+    <p><b>For each phone you need:</b> its <b>MAC address</b> (on the label on the back, or in the phone's Settings), its <b>model</b>, and the phone must be <b>powered on and on the network</b> so it can find CUCM.</p>
+  </div></div>
+</section>
+
+<section id="s1">
+  <h2>Step 1 &nbsp;Sign in and choose your password</h2>
+  <div class="step"><div class="num">1</div><div class="body">
+    <ol>
+      <li>Open the app address and sign in with your username and temporary password.</li>
+      <li>A screen titled <b>Set your own password</b> appears. Type a new password twice (at least 8 characters, not your username, not the temporary one). Use <kbd>Show</kbd> to check what you typed.</li>
+      <li>Click <span class="btn p">Save password &amp; continue</span>. You are now on the Dashboard.</li>
+    </ol>
+    <div class="tip"><b>Changed your mind?</b><br>On that screen, <span class="btn">Cancel and sign out</span> takes you back. Your temporary password still works. Later you can change your password any time with <span class="btn">Change password</span> in the top bar.</div>
+  </div></div>
+</section>
+
+<section id="s2">
+  <h2>Step 2 &nbsp;Add a phone</h2>
+  <div class="step"><div class="num">2</div><div class="body">
+    <ol>
+      <li>On the <b>Dashboard</b>, type the phone's MAC address in the box at the top (any format works, for example <code>9C57.AD12.732C</code>).</li>
+      <li>Pick the <b>model</b>. <b>8851</b> is the default.</li>
+      <li>Click <span class="btn p">Add phone</span>.</li>
+    </ol>
+    <p>The app creates the phone in CUCM for you (with a line so it can register, web access on, and the description "temp phone for upgrade - MAC") and a new row appears in the table.</p>
+    <div class="two">
+      <div class="mini"><h4>Many phones at once</h4>Click <span class="btn">Bulk paste</span> and paste one phone per line: <code>MAC model</code>. Every phone runs in parallel.</div>
+      <div class="mini"><h4>Want it hands-free?</h4>Tick <b>Auto-upgrade</b> next to the Add button and the app runs both stages by itself. See <a href="#auto">Automate</a>.</div>
+    </div>
+    <div class="info"><b>Two pop-ups you may see</b><br>
+    <b>"Phone already in the list"</b> - you already added it. <span class="btn">Show it</span> jumps to its row.<br>
+    <b>"Phone already exists in CUCM"</b> - someone added it before. Choose <span class="btn p">Add to list and manage</span> to upgrade it anyway. The app does <b>not</b> change its CUCM settings, only the firmware, and it never deletes it automatically.</div>
+  </div></div>
+</section>
+
+<section id="s3">
+  <h2>Step 3 &nbsp;Wait for it to register</h2>
+  <div class="step"><div class="num">3</div><div class="body">
+    <p>The phone contacts CUCM and registers. This usually takes a minute or two. You watch it in the row:</p>
+    <ul>
+      <li><b>Progress</b> shows arrow steps. The blinking blue step is where the phone is right now.</li>
+      <li><b>CUCM column</b> shows <b>Registered</b> once it has registered, when CUCM was last asked ("checked 12s ago"), and a small <b>heartbeat graph</b> of the phone answering pings (green = replying, red = no reply).</li>
+      <li><b>Phone column</b> fills in the phone's <b>IP address</b> as soon as CUCM reports it. Click the IP to open the phone's own web page.</li>
+    </ul>
+    <div class="demo"><span class="s g">Added</span><span class="s b">Registered</span><span class="s n">Stage 1</span><span class="s n">Stage 2 MPP</span><span class="s n">Done</span></div>
+    <div class="tip"><b>Impatient?</b><br>Click <span class="btn">&#8635; Check now</span> under the CUCM status to ask CUCM right away. The app already checks on its own (every 15 seconds while a phone is registering), so you rarely need to.</div>
+    <div class="info"><b>Smart shortcuts</b><br>Once the app reads the phone's firmware it decides for you: if the phone is <b>already on the latest CUCM firmware</b> (or already on MPP) Stage 1 is skipped automatically; if it is <b>already on the latest MPP firmware</b> Stage 2 is skipped too. You will see a "skipped" step and a note in the Audit log. Want to flash anyway? Use <span class="btn">Change Stage 1</span>.</div>
+  </div></div>
+</section>
+
+<section id="s4">
+  <h2>Step 4 &nbsp;Stage 1 - CUCM firmware</h2>
+  <div class="step"><div class="num">4</div><div class="body">
+    <p>Stage 1 brings the phone to the newest firmware your CUCM supports. It unlocks as soon as the phone is registered.</p>
+    <ol>
+      <li>The <b>Stage 1</b> dropdown is already set to the <b>latest</b> CUCM firmware for that model. Change it only if you were told to use a different one.</li>
+      <li>Click <span class="btn p">Upgrade</span>. The app sets the firmware on the phone in CUCM and resets it.</li>
+      <li>Watch the blue progress bar. The phone reboots, flashes the new firmware and registers again.</li>
+    </ol>
+    <div class="eta"><i></i></div>
+    <p style="color:var(--mut);font-size:13px;margin:0">The bar is an estimate (it starts at about 5 minutes and learns from real upgrades). It fills to 100% in green the moment the phone is back with the new version. "Taking longer than usual" is not an error - just wait.</p>
+    <div class="warn"><b>Do not unplug the phone</b><br>While the progress bar runs and the phone is rebooting, leave it powered and connected. Power loss during a firmware flash can damage the phone.</div>
+    <p>Already on the right firmware? Click <span class="btn">Skip</span> to move on without flashing.</p>
+  </div></div>
+</section>
+
+<section id="s5">
+  <h2>Step 5 &nbsp;Stage 2 - MPP firmware (Webex Calling)</h2>
+  <div class="step"><div class="num">5</div><div class="body">
+    <p>Stage 2 converts the phone to Multiplatform (MPP) firmware so it can be used with Webex Calling. It unlocks when Stage 1 is finished (or skipped) and the phone is back online.</p>
+    <ol>
+      <li>Check the <b>Stage 2</b> dropdown - it is preset to the preferred MPP firmware (or the latest available).</li>
+      <li>Click <span class="btn p">Migrate to MPP</span>.</li>
+      <li>Wait for the progress bar again. The phone reboots and comes back running MPP firmware.</li>
+    </ol>
+    <div class="info"><b>Which models?</b><br>Webex Calling MPP is available for the <b>8851</b>, <b>8832</b> and <b>7841</b> (7841 needs hardware version V04 or later). Other models (for example the 8831 and older 79xx/69xx) only get Stage 1 - the row says "No MPP firmware".</div>
+  </div></div>
+</section>
+
+<section id="auto">
+  <h2>The one-click way: Automate</h2>
+  <div class="step"><div class="num">&#9889;</div><div class="body">
+    <p>Instead of clicking through the stages, let the app do it:</p>
+    <ol>
+      <li>Click <span class="btn p">Automate</span> on a phone's row (or tick <b>Auto-upgrade</b> when adding it).</li>
+      <li>A window shows the plan: current firmware, the Stage 1 firmware and the Stage 2 firmware. Check it.</li>
+      <li>Click <span class="btn p">Start automation</span>. The row gets an <b>AUTO</b> tag.</li>
+    </ol>
+    <p>The app then waits for registration, runs Stage 1 (skipping it if the phone is already current), runs Stage 2, and stops at <b>Done</b>. You can stop it any time with <span class="btn">Stop automation</span> - a stage already flashing will still finish.</p>
+    <div class="tip"><b>Firmware choice</b><br>Automation uses whatever is selected in the row's dropdowns. If a dropdown is empty it uses the newest firmware available. It will refuse to start (and tell you why) if no firmware is found.</div>
+  </div></div>
+</section>
+
+<section id="finish">
+  <h2>Finishing up</h2>
+  <div class="step"><div class="num">&#10004;</div><div class="body">
+    <p>When all steps are green the row says <b>Done - MPP active</b>. The log shows when each step happened.</p>
+    <ul>
+      <li>The phone <b>stays in CUCM</b> after the upgrade. Delete it yourself when you are ready with <span class="btn d">Delete from CUCM</span> (it asks you to confirm).</li>
+      <li><span class="btn">Dismiss</span> removes a finished row from your list without touching CUCM.</li>
+    </ul>
+    <div class="info"><b>Audit trail</b><br>Everything is recorded on the <b>Audit log</b> tab: who added a phone, when it registered, its IP address, each stage, completion, and deletes. Search it, filter it, or <span class="btn">Export CSV</span>.</div>
+  </div></div>
+</section>
+
+<section id="read">
+  <h2>How to read the screen</h2>
+  <table>
+    <tr><th style="width:230px">Progress arrow</th><th>Meaning</th></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s g">Done</span></div></td><td><b>Green</b> - finished.</td></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s b">Stage 1</span></div></td><td><b>Blue, blinking</b> - the phone is here right now (or this step is waiting for you).</td></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s n">Stage 2</span></div></td><td><b>Grey</b> - not reached yet.</td></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s k">Skipped</span></div></td><td><b>Dark grey</b> - this stage was skipped.</td></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s r">Stage 1</span></div></td><td><b>Red, fast blink</b> - this step failed. Read the message and use <span class="btn">Retry</span>.</td></tr>
+    <tr><td><div class="demo" style="margin:0;max-width:130px"><span class="s a">Stage 1</span></div></td><td><b>Amber</b> - cancelled at this step.</td></tr>
+  </table>
+  <table>
+    <tr><th style="width:230px">Button</th><th>What it does</th></tr>
+    <tr><td><span class="btn p">Automate</span> / <span class="btn">Stop automation</span></td><td>Run (or stop running) both stages automatically.</td></tr>
+    <tr><td><span class="btn">Cancel</span></td><td>Stop managing this phone. You choose whether to keep it in CUCM or delete it too.</td></tr>
+    <tr><td><span class="btn d">Delete from CUCM</span></td><td>Remove the phone from CUCM and from the list (confirms first).</td></tr>
+    <tr><td><span class="btn">&#8635; Check now</span></td><td>Ask CUCM for this phone's registration right now.</td></tr>
+    <tr><td><span class="btn">&#8635;</span> next to the IP</td><td>Ask CUCM for the IP again and show details.</td></tr>
+    <tr><td><span class="btn">Retry</span></td><td>Try the failed step again.</td></tr>
+  </table>
+</section>
+
+<section id="trouble">
+  <h2>If something looks wrong</h2>
+  <table>
+    <tr><th style="width:250px">You see</th><th>Try this</th></tr>
+    <tr><td>Stuck on <b>Registered</b> step, "waiting for registration"</td><td>Check the phone is powered, has a network cable/Wi-Fi and a valid network connection. Click <span class="btn">&#8635; Check now</span>. If it is still not registered after a few minutes, tell your admin (the phone may not be able to reach CUCM).</td></tr>
+    <tr><td>No IP address shown</td><td>The IP appears once CUCM reports it at registration. Click <span class="btn">&#8635;</span> next to the IP.</td></tr>
+    <tr><td>Progress bar says "taking longer than usual"</td><td>Normal for slower phones. Wait. If it passes 15 minutes, check the phone's screen and the row's log.</td></tr>
+    <tr><td>Red step with an error message</td><td>Read the message, click <span class="btn">Retry</span>. If it fails again, copy the text from the row's <b>log</b> and send it to your admin.</td></tr>
+    <tr><td>"Access denied" page</td><td>Your computer's address is not on the allowed list. Ask your admin.</td></tr>
+    <tr><td>Signed out suddenly</td><td>Sessions last 12 hours and end when the app restarts. Just sign in again.</td></tr>
+    <tr><td>Forgot your password</td><td>Ask an admin to reset it. You will get a new temporary password and choose your own again.</td></tr>
+  </table>
+</section>
+
+<section id="admin">
+  <h2>For admins: first-time setup</h2>
+  <div class="step"><div class="num">&#9881;</div><div class="body">
+    <p>Admins see an extra <b>Settings</b> tab. Do this once, then add your team.</p>
+    <ol>
+      <li><b>First start:</b> run <code>run.bat</code>. The console window prints a one-time <b>admin password</b> - copy it. Sign in as <code>admin</code>, then choose your own password.</li>
+      <li><b>CUCM connection:</b> publisher address and an AXL account, then <span class="btn">Save &amp; test connection</span>.</li>
+      <li><b>CUCM SSH login</b> (optional, once): OS administrator account, then <span class="btn">Save &amp; test SSH</span>. This reads the list of installed firmware files for the dropdowns. It is never used automatically.</li>
+      <li><b>Phone defaults:</b> Device Pool, Common Phone Profile, SIP profile, and the line (DN and partition) every new phone gets so it can register.</li>
+      <li><b>Firmware:</b> set the preferred <b>MPP firmware</b> per model.</li>
+      <li><b>Users:</b> create each teammate with a temporary password and a role (<b>admin</b> or <b>user</b>). Regular users cannot open Settings.</li>
+      <li><b>Network access:</b> the app listens on all addresses. Add your team's IP addresses or ranges (for example <code>10.20.30.0/24</code>) so only they can open it. Empty list = no restriction. Windows may ask to allow Python through the firewall - choose <b>Private networks</b>.</li>
+      <li>Share the team address (shown on the Network access card) and this guide.</li>
+    </ol>
+    <div class="warn"><b>Keep in mind</b><br>The app holds your CUCM login. Run it on a PC you control, keep the allowed-address list tight, and review the Audit log from time to time.</div>
+  </div></div>
+</section>
+
+<footer>LAWA Firmware Upgrade - Team Quick Start<br>Designed, developed and maintained by Dharmesh Patel</footer>
+</div>
+</body>
+</html>
