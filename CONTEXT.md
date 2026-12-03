@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.17)
+## Current state (v1.8.18)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.18** Favicon: blue-to-cyan rounded tile with a phone showing an upward 'upgrade' arrow, inlined in index.html as an SVG data URI (no extra file or request; favicon.svg in the repo is the same artwork for reuse).
 - **v1.8.17** Clock text and the icon row (user, key, sign-out, pin) are centred in the left menu.
 - **v1.8.16** Clock now starts with the day of the week: 'Thu, 03-Dec-26 , 12:52 PM'.
 - **v1.8.15** Live clock in the left menu above the user icons, format 'DD-MMM-YY , HH:MM AM/PM' (this computer's local time, ticks every second, writes only when the text changes via tickClock). In a collapsed rail only the time shows.
