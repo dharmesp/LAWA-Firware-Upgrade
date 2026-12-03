@@ -21,5 +21,5 @@ if errorlevel 1 (
 set HOSTARG=0.0.0.0
 if not "%PHONEUPGRADE_HOST%"=="" set HOSTARG=%PHONEUPGRADE_HOST%
 start "" cmd /c "timeout /t 3 >nul & start https://127.0.0.1:8080"
-.venv\Scripts\python -m uvicorn app:app --host %HOSTARG% --port 8080 --ssl-keyfile certs\server.key --ssl-certfile certs\server.crt --timeout-graceful-shutdown 3 <nul
+.venv\Scripts\python -m uvicorn app:app --http gate:GatedProtocol --host %HOSTARG% --port 8080 --ssl-keyfile certs\server.key --ssl-certfile certs\server.crt --timeout-graceful-shutdown 3 <nul
 if errorlevel 1 pause

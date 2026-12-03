@@ -100,7 +100,7 @@ def restart(port, https=False, host="0.0.0.0"):
     if https and (BASE / "certs" / "server.crt").exists():
         ssl = f',"--ssl-keyfile",r"{BASE / "certs" / "server.key"}","--ssl-certfile",r"{BASE / "certs" / "server.crt"}"'
     cmd = (f'import time,subprocess,sys;time.sleep(2);'
-           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--host","{host}","--port","{port}","--timeout-graceful-shutdown","3"{ssl}],cwd=r"{BASE}")')
+           f'subprocess.Popen([sys.executable,"-m","uvicorn","app:app","--http","gate:GatedProtocol","--host","{host}","--port","{port}","--timeout-graceful-shutdown","3"{ssl}],cwd=r"{BASE}")')
     subprocess.Popen([sys.executable, "-c", cmd], cwd=str(BASE), creationflags=flags,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL)
     os._exit(0)

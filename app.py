@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 import audit
@@ -116,28 +116,20 @@ def ip_allowed(host, text=None):
 _denied_seen = {}
 
 
-def denied_page(host):
-    h = htmllib.escape(host)
-    return ("<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>Access required</title><style>"
-            "body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#0b1b3a,#16356b);font-family:Segoe UI,system-ui,sans-serif;color:#e8eefc}"
-            ".c{max-width:460px;padding:34px;border-radius:18px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18);text-align:center}"
-            "h1{margin:0 0 8px;font-size:22px}p{color:#b9c7e6;line-height:1.5}.ip{display:flex;gap:8px;margin:18px 0}"
-            ".ip input{flex:1;text-align:center;font-size:20px;font-weight:700;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:#fff}"
-            "button{padding:10px 18px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-weight:600;cursor:pointer}</style></head><body><div class=c>"
-            "<h1>&#128274; Access required</h1><p>This PC is not on the approved list for the LAWA Firmware Upgrade app.<br>"
-            "Please contact the administrator and give them your IP address:</p>"
-            "<div class=ip><input id=i readonly value='" + h + "' onclick='this.select()'><button onclick=\"var i=document.getElementById('i');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand('copy')}this.textContent='Copied!'\">Copy</button></div>"
-            "<p style='font-size:12px'>Once they add it, refresh this page.</p></div></body></html>")
+def note_denied(host):
+    if time.time() - _denied_seen.get(host, 0) > 300:          # one audit line per address per 5 minutes
+        _denied_seen[host] = time.time()
+        audit.add("denied", f"Blocked a connection from {host} (not in the allowed IP list)", user=host)
 
 
 @app.middleware("http")
 async def ip_gate(request: Request, call_next):
+    """Backstop only: gate.py already drops blocked clients at connect time. This covers a kept-alive
+    connection whose address was removed from the list meanwhile - it answers with nothing at all."""
     host = request.client.host if request.client else ""
     if not ip_allowed(host):
-        if time.time() - _denied_seen.get(host, 0) > 300:          # one audit line per address per 5 minutes
-            _denied_seen[host] = time.time()
-            audit.add("denied", f"Blocked a connection from {host} (not in the allowed IP list)", user=host)
-        return HTMLResponse(denied_page(host), status_code=403)
+        note_denied(host)
+        return Response(status_code=444)
     return await call_next(request)
 
 

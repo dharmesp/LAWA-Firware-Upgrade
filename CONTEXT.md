@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.2)
+## Current state (v1.8.3)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.3** Silent allow-list: gate.py (uvicorn --http gate:GatedProtocol, set in run.bat and updater.restart) drops a connection from a non-allowed IP the moment it connects - no page, no HTTP response (replaces the v1.8.2 'Access required' page). Still audited once per IP per 5 min. Middleware ip_gate remains as a backstop (empty 444) for kept-alive connections. Limit: TLS handshake completes first, so a scanner can see the certificate; only a network/Windows firewall rule hides the port completely.
 - **v1.8.2** Blocked-IP page is now friendly: shows the visitor's own IP with a Copy button and asks them to contact the admin to be added to the allowed list (still audited as 'denied').
 - **v1.8.1** Usernames were already case-insensitive (login matches ignoring case and surrounding spaces; duplicates differing only by case are refused; passwords stay case-sensitive). The Audit log now records the account's real spelling for sign-ins instead of what was typed.
 - **v1.8.0** Help + share link. (1) 'Help' tab for every signed-in user: iframe of GET /api/help, which serves docs/Team-Quick-Start.html (kept up to date through the updater) with the app's real address filled in (the yellow <PC-NAME> placeholder is replaced by this PC's local-network URL plus the PC-name URL; values HTML-escaped); 'Open in a new tab' link. (2) Login screen shows 'Share this app with your team' with the app's local-network URL and a Copy button (clipboard API with execCommand fallback) via public GET /api/auth/info ({url: https://<LAN IP>:<port>, name: https://<PC name>:<port>}). `primary_ip()` finds the PC's outbound address with a UDP connect (nothing is sent), falls back to local_ips(); Settings > Network access lists it first. make_cert.py now also puts that primary address in the certificate SAN (cert regenerates automatically on the next run.bat when addresses change).
