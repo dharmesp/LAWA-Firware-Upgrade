@@ -171,6 +171,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .pw{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mut);margin-top:7px}.pw .dot+.dot,.pw .pt+.dot{margin-left:6px}
 .cu .hb{margin-top:3px}
 .rreg{margin-top:4px;padding:2px 9px!important;font-size:11px!important;border-radius:999px!important;color:var(--mut)}
+#login .lalt{width:100%;margin-top:10px;padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#c4d3f0;font-size:13px;cursor:pointer}#login .lalt:hover{background:rgba(255,255,255,.08)}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -191,8 +192,9 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   <input type="hidden" id="lmode">
   <div id="lgu"><label for="lu">Username</label><div class="fld"><input id="lu" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="your username"></div></div>
   <div id="lgp"><label for="lp">Password</label><div class="fld"><input id="lp" name="password" type="password" autocomplete="current-password" placeholder="password"><button type="button" class="eye" onclick="togglePw()" id="eye">Show</button></div></div>
-  <div id="lsetup" class="hid"><label for="lp2">New password</label><div class="fld"><input id="lp2" type="password" autocomplete="new-password" placeholder="at least 8 characters"></div><label for="lp3">Confirm new password</label><div class="fld"><input id="lp3" type="password" autocomplete="new-password" placeholder="repeat the new password"></div></div>
+  <div id="lsetup" class="hid"><label for="lp2">New password</label><div class="fld"><input id="lp2" type="password" autocomplete="new-password" placeholder="at least 8 characters"><button type="button" class="eye" onclick="togglePw2()" id="eye2">Show</button></div><label for="lp3">Confirm new password</label><div class="fld"><input id="lp3" type="password" autocomplete="new-password" placeholder="repeat the new password"></div></div>
   <button class="go" id="lb" type="submit">Sign in</button>
+  <button type="button" class="lalt hid" id="lcancel" onclick="logout()">Cancel and sign out</button>
   <div class="lerr" id="lerr"></div>
  </form>
 </div>
@@ -357,11 +359,12 @@ async function addUser(){try{users=await api('/api/users',{method:'POST',body:JS
 async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponent(users[i].username),{method:'PUT',body:JSON.stringify({role:r})});toast('Role updated','ok')}catch(e){toast(e.message,'bad')}renderUsers();renderGlance()}
 function userPw(i){const n=users[i].username;dialog('Set temporary password for '+n,'<input id="np" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" style="width:100%"><div class="mut" style="margin-top:6px">They will be asked to choose their own password at next sign-in (not applied when you reset your own).</div>',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
 function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
-function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lmode').value=ch?'2':'';
+function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lcancel').classList.toggle('hid',!ch);el('lmode').value=ch?'2':'';
  el('lt').textContent=ch?'Set your own password':'Sign in';el('ls').textContent=ch?'You signed in with a temporary password. Choose a new one to continue.':'Sign in with the account your administrator gave you.';el('lb').textContent=ch?'Save password & continue':'Sign in';el('lerr').textContent='';setTimeout(()=>el(ch?'lp2':'lu').focus(),60)}
 const showLogin=()=>loginView('login'),showChange=()=>loginView('change');
 function changePw(){dialog('Change password','<div class="pwf"><label>Current password</label><input id="pw0" type="password" autocomplete="current-password"><label>New password (at least 8 characters)</label><input id="pw1" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pw2" type="password" autocomplete="new-password"></div>',
  [['Cancel',closeDlg],['Change password',async()=>{if(el('pw1').value!=el('pw2').value){toast('The two new passwords do not match','bad');return}try{await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:el('pw0').value,new:el('pw1').value})});closeDlg();toast('Password changed','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('pw0').focus(),30)}
+function togglePw2(){const h=el('lp2').type=='password';el('lp2').type=el('lp3').type=h?'text':'password';el('eye2').textContent=h?'Hide':'Show'}
 function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'password';el('lp2').type=p.type;el('eye').textContent=h?'Hide':'Show'}
 async function doLogin(){const ch=el('lmode').value=='2',e=el('lerr');e.textContent='';
  if(ch&&el('lp2').value!=el('lp3').value){e.textContent='The two passwords do not match';return}
