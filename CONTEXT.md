@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.5.1)
+## Current state (v1.5.2)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.5.2** Ping heartbeat (ECG-style) graph in the IP column: backend keeps `ping_hist` ([epoch, 0/1], last 200 samples, one per 2s tick) per phone; UI `hbSvg(p)` draws a 4-minute window as a small SVG - green ECG blips while the phone replies, red flat line while it does not - plus a caption ('replying 1m 00s', 'no reply for 28s', 'back after 58s down - replying 1m 00s'). Drawn via setH on each update; no extra network traffic (uses the existing ping).
 - **v1.5.1** Progress column redesigned as a chevron pipeline (Added > Registered > Stage 1 > Stage 2 MPP > Done; no Stage 2 for non-MPP models). `pipe(p)` replaces `chips()`: finished steps green, the step the phone is at is blue and BLINKS, pending grey, skipped Stage 1 grey 'Stage 1 skipped', error step red fast blink, cancelled/gone step amber (no blink); hover title shows the current detail. Column widths now 8/10/7/12/15/15/25/8 so the strip fits; detail line, ETA bars and log remain under it. Rendered through setH so the blink animation is not restarted by refreshes.
 - **v1.5.0** Audit log: `audit.py` appends one JSON line per high-level event to `audit.jsonl` (gitignored, kept on update, trimmed to 10k lines when >20k). Events: phone added / existing phone adopted, registered, IP, Stage 1/2 started/skipped/complete (with duration), completed, deleted from CUCM (by user, auto-after-MPP, or outside the app), cancelled, dismissed, errors, automation on/off, sign-in/out/failed sign-in, user create/delete/password/role. Each entry has the acting user ('Automation' or 'system' for app-driven). `aud()` / `me_of(request)` helpers in app.py; endpoints take `request: Request` to know the actor. GET /api/audit?limit= and GET /api/audit/export (CSV) are open to any signed-in user (not admin-only). UI: new 'Audit log' tab for everyone: day-grouped table, times as DD-MMM-YY : HH:MM AM/PM (browser local time; CSV uses server local time), search + event-group filter + last-N selector, Export CSV, auto-refresh every 10s.
 - **v1.4.5** Row dropdowns are preselected with the latest firmware: /api/loads returns latest_stage1 / latest_mpp (highest version via ver_key); UI preselects Stage 1 = latest CUCM load (else device default) and Stage 2 = Settings preferred MPP, else latest MPP. User can still change them; automation uses the same values.

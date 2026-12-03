@@ -957,6 +957,9 @@ async def observe(p, ris):
         return
     was = p["ping"]
     p["ping"] = await ping(p["ip"])
+    h = p.setdefault("ping_hist", [])
+    h.append([int(time.time()), 1 if p["ping"] else 0])      # drives the little heartbeat graph
+    del h[:-200]
     if p["ping"] != was and p["state"] != "upgrading":
         log(p, "Ping replies" if p["ping"] else "Ping lost")
     p["checked"] = time.time()

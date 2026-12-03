@@ -159,6 +159,10 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .stp.stop{color:#fff;background:linear-gradient(180deg,#fbbf24,#d97706)}
 @keyframes blink{0%,100%{opacity:1;filter:brightness(1.08)}50%{opacity:.4;filter:brightness(.9)}}
 [data-theme=dark] .stp.pend{background:#2a3446;color:#8b99b0}[data-theme=dark] .pipe{filter:none}
+.hb{margin-top:3px}.hbsvg{display:block;max-width:100%}.hbg{stroke:var(--bd2);stroke-width:1;stroke-dasharray:2 3}
+.hbu{fill:none;stroke:#16a34a;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}.hbd{fill:none;stroke:#dc2626;stroke-width:2;stroke-linecap:round}
+.hbt{font-size:10px;color:var(--mut);margin-top:1px}.hbt.bad{color:var(--bad);font-weight:600}
+[data-theme=dark] .hbu{stroke:#4ade80}[data-theme=dark] .hbd{stroke:#f87171}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -357,7 +361,7 @@ async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?mod
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
-function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small></td>
+function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small><div class=hb></div></td>
 <td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td><div class=pipe></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
@@ -372,6 +376,20 @@ function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=
   sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;
   if(L.err||L.note)tr.querySelector('.tgmsg').textContent='Load list: '+(L.err||L.note);refreshRow(p.mac)});
  return tr}
+function hbSvg(p){const h=p.ping_hist||[];if(h.length<2)return '';
+ const W=120,WIN=240,now=Date.now()/1000,t0=now-WIN,X=t=>Math.max(0,Math.min(W,(t-t0)/WIN*W)),f=n=>n.toFixed(1);
+ const pts=h.filter(s=>s[0]>=t0-15);let up='',dn='',lastB=-99;
+ for(let i=0;i<pts.length;i++){const v=pts[i][1],x=X(pts[i][0]),nx=i+1<pts.length?X(pts[i+1][0]):X(now);
+  if(v){const prevDown=i>0&&!pts[i-1][1];
+   if(x-lastB>=11||prevDown){lastB=x;up+='M'+f(x)+' 12L'+f(x+1)+' 12L'+f(x+1.8)+' 3L'+f(x+3)+' 20L'+f(x+3.8)+' 12H'+f(Math.max(x+3.8,nx))}
+   else up+='M'+f(x)+' 12H'+f(Math.max(x,nx))}
+  else dn+='M'+f(x)+' 20H'+f(Math.max(x+1,nx))}
+ const cur=h[h.length-1][1];let k=h.length-1;while(k>0&&h[k-1][1]==cur)k--;
+ const fm=s=>s<60?Math.round(s)+'s':Math.floor(s/60)+'m '+String(Math.round(s%60)).padStart(2,'0')+'s';
+ let txt;if(cur){txt='replying '+fm(now-h[k][0]);
+  let e=k-1;while(e>=0&&h[e][1]==1)e--;if(e>=0&&now-h[e][0]<=WIN){let b=e;while(b>0&&h[b-1][1]==0)b--;txt='back after '+fm(Math.max(1,h[e+1][0]-h[b][0]))+' down - '+txt}}
+ else txt='no reply for '+fm(now-h[k][0]);
+ return '<svg class="hbsvg" width="'+W+'" height="24" viewBox="0 0 '+W+' 24"><line x1="0" y1="12" x2="'+W+'" y2="12" class="hbg"/><path d="'+dn+'" class="hbd"/><path d="'+up+'" class="hbu"/></svg><div class="hbt '+(cur?'':'bad')+'">'+esc(txt)+'</div>'}
 function pipe(p){const st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',mpp=!!p.mpp_capable;
  const names=['Added','Registered','Stage 1'].concat(mpp?['Stage 2 MPP']:[],['Done']),last=names.length-1,s2i=mpp?3:-1;
  const reg=(p.log||[]).some(l=>l.includes('Registered (load'))||s1!='pending';
@@ -394,7 +412,7 @@ function setT(n,t){t=t||'';if(n.textContent!==t){const first=n.textContent==='';
 setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m],a=tr.querySelector('.age');if(tr._chk){const s=Math.max(0,Math.round(now-tr._chk));a.textContent='checked '+(s<2?'just now':s+'s ago')}else a.textContent=''}},1000);
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
- setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
+ setH(q('.hb'),hbSvg(p));setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
  {const k=q('.cl');if(['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at){if(k.firstChild)k.textContent=''}
  else{let e=k.firstChild;if(!e||!e.classList||!e.classList.contains('ck')){k.textContent='';e=document.createElement('span');e.className='ck';e.innerHTML='<i></i><u></u>';k.append(e)}
   e.dataset.a=p.ris_at;e.dataset.b=p.ris_busy?1:0;e.classList.toggle('bad',!!p.ris_error)}}
