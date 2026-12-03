@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.23)
+## Current state (v1.8.24)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.24** Dark theme is the default for everyone (previously it followed the computer's colour setting). The Light/Dark button still works and the choice is remembered per browser (pu-theme), so anyone who already picked a theme keeps it.
 - **v1.8.23** The sign-in background carries on behind the app after login: a fixed #appbg layer (z-index -1) uses the same six scenes (shared .bgx CSS) under a translucent wash of the theme colour (87% light / 62% dark) so tables and text stay readable; the scene follows the sign-in one and changes about every 48 s inside the app (12 s on the sign-in page). Cards, tables, header and menu stay solid.
 - **v1.8.22** Removed the animated demo progress box (four SEP... bars) from the sign-in page.
 - **v1.8.21** Sign-in page has no heading, sub-text, labels or Sign in button: just two boxes with the hints 'Username' and 'Password'. It signs in by itself once the typing pauses (800 ms) with a username and a password of 8+ characters (the minimum length) that was not already tried; a wrong one stays on the page with the red message and shake. Enter also works. The forced new-password screen keeps its heading and button. Failed automatic tries count toward the normal lockout (5 failures = 30 s).
