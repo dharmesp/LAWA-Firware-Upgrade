@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.9)
+## Current state (v1.8.10)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.10** Firmware column layout: active load on its own line, then a gap, then stacked small-caps labels 'CUCM active' and 'inactive', each with its value on the next line (.fwx/.fl/.fv); column widths now Phone 16, CUCM 15, Firmware 16, Stage 1 21, Stage 2 20, actions 12 (%).
 - **v1.8.9** Dashboard: the separate Progress column is gone (6 columns now: Phone, CUCM, Firmware, Stage 1, Stage 2, actions). The five steps are painted on the cells themselves - 3px top bar + faint tint: green done, blue blinking current, grey diagonal skipped, red failed, amber stopped, faded N/A (Stage 2 when no MPP); Phone=Added, CUCM+Firmware=Registered, Stage 1, Stage 2, actions=Done. pipeStates(p) computes it, paint(tr,p) applies it (pipe(p) chevron HTML kept only for tests). The status message/error now sits in the active Stage cell (Stage 1 until Stage 2 is the current step), and the log is a 'log' link in the actions cell that opens a dialog. Not seen in a real browser yet.
 - **v1.8.8** Top bar stays put while scrolling: header is now position:fixed (body gets 46px top padding) with a light shadow; html/body overflow-x changed from hidden to clip, because overflow:hidden on body had turned it into a scroll container and broke every position:sticky (header, and the Settings save bar).
 - **v1.8.7** Left rail now also holds the user badge (initials + name + role), Change password, Sign out and the version (blue when an update exists; hover tooltip); the top bar keeps only title, theme, update and connection. Settings has sub-sections in the rail (All settings, CUCM connection, CUCM SSH login, Phone defaults, Firmware, Network access, Users) shown when Settings is open and the rail is expanded: choosing one shows only that card (cards carry data-sec; #s[data-sec] CSS). Fixed: '#rail a{display:flex}' beat '.hid', so Settings showed for non-admins and did nothing - added '#rail .hid{display:none}'. Network card text updated for the silent drop. Not seen in a real browser yet.
