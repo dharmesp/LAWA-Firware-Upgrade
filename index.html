@@ -164,6 +164,12 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .hbt{font-size:10px;color:var(--mut);margin-top:1px}.hbt.bad{color:var(--bad);font-weight:600}
 [data-theme=dark] .hbu{stroke:#4ade80}[data-theme=dark] .hbd{stroke:#f87171}
 .pwf label{display:block;font-size:11.5px;font-weight:600;color:var(--mut);margin:10px 0 4px}.pwf input{width:100%}
+
+.phone .mac{font-size:13.5px;letter-spacing:.3px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.iprow{display:flex;align-items:center;gap:6px;margin:5px 0 2px}.iprow .ip{font-weight:700;font-size:13px}
+.rip{padding:1px 7px!important;margin:0!important;font-size:13px!important;line-height:1.3;border-radius:999px!important}
+.pw{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mut);margin-top:7px}.pw .dot+.dot,.pw .pt+.dot{margin-left:6px}
+.cu .hb{margin-top:3px}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -214,7 +220,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   </div>
   <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" name="bulk-entry" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
  </div>
- <div class="tw"><table><colgroup><col style="width:8%"><col style="width:10%"><col style="width:7%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col style="width:25%"><col style="width:8%"></colgroup><thead><tr><th>MAC / Model</th><th>IP</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="tw"><table><colgroup><col style="width:15%"><col style="width:14%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col style="width:21%"><col style="width:8%"></colgroup><thead><tr><th>Phone</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
 <section id="s" class="hid">
@@ -368,8 +374,8 @@ async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?mod
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
-function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=mac></b><br><small class=model></small></td><td><a class=ip target=_blank></a><div class=ipw></div><button class=rip style="padding:2px 8px;font-size:12px;margin:3px 0">&#8635; Refresh IP</button><small class=age></small><br><small><span class="dot"></span><span class=pt>ping</span> &nbsp;<span class="dot web"></span>web</small><div class=hb></div></td>
-<td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
+function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=phone><b class=mac></b><br><small class=model></small><div class=iprow><a class=ip target=_blank></a><button class=rip title="Ask CUCM for the IP again">&#8635;</button></div><div class=ipw></div><small class=age></small></td>
+<td class=cu><span class="b cucm"></span><div><small class=cl></small></div><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td><div class=pipe></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td><div class=btns></div></td>`;
@@ -411,8 +417,8 @@ function pipe(p){const st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',mpp=!!p.
   else if(i==at)c=mode;
   const tip=i==at?(p.detail||hint[Math.min(i,3)]||n):n;
   return '<span class="stp '+c+'" title="'+esc(tip)+'">'+esc(t)+'</span>'}).join('')}
-async function refreshIp(mac,tr){const b=tr.querySelector('.rip');b.disabled=true;b.innerHTML='<span class=sp></span>Asking CUCM...';
- const r=await act(()=>api('/api/phones/'+mac+'/refresh',{method:'POST'}),null,'Refresh failed');b.disabled=false;b.innerHTML='&#8635; Refresh IP';
+async function refreshIp(mac,tr){const b=tr.querySelector('.rip');b.disabled=true;b.innerHTML='<span class=sp></span>';
+ const r=await act(()=>api('/api/phones/'+mac+'/refresh',{method:'POST'}),null,'Refresh failed');b.disabled=false;b.innerHTML='&#8635;';
  if(!r)return;if(r.found&&r.ip)dialog('CUCM reports an IP','Status: <b>'+esc(r.status)+'</b><br>IP: <b>'+esc(r.ip)+'</b><br>Ping: '+(r.ping?'replies':'no reply yet')+' &middot; Phone web: '+(r.web?'reachable':'not reachable yet'),[['OK',closeDlg,'p']]);
  else dialog('No IP from CUCM yet',(r.found?'CUCM knows this phone but reports <b>'+esc(r.status)+'</b> with no IP.':'CUCM has no registration record for this phone yet.')+'<div id=rawbox></div>',[['Show raw CUCM answer',async()=>{const x=await act(()=>api('/api/phones/'+mac+'/ris-raw'),null,'Raw fetch failed');if(x)el('rawbox').innerHTML='<pre>'+esc((x.error?'ERROR: '+x.error+'\n\n':'')+x.raw)+'</pre>'}],['OK',closeDlg,'p']])}
 function setT(n,t){t=t||'';if(n.textContent!==t){const first=n.textContent==='';n.textContent=t;if(!first||t){n.classList.remove('flash');void n.offsetWidth;n.classList.add('flash')}}}
