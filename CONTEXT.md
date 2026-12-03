@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.19)
+## Current state (v1.8.21)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,8 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.21** Sign-in page has no heading, sub-text, labels or Sign in button: just two boxes with the hints 'Username' and 'Password'. It signs in by itself once the typing pauses (800 ms) with a username and a password of 8+ characters (the minimum length) that was not already tried; a wrong one stays on the page with the red message and shake. Enter also works. The forced new-password screen keeps its heading and button. Failed automatic tries count toward the normal lockout (5 failures = 30 s).
+- **v1.8.20** Desk-phone image (supplied by the user) is now the favicon (dark phone on a white rounded tile, 64px PNG data URI) and the sign-in logo (white phone on the blue tile; made transparent by converting the image luminance to alpha). The sign-in page picks a random background scene on every visit (blue, aurora, sunset, network nodes, waves, dots) and cross-fades to another random one every 12s while shown; blob colours follow the scene (data-sc), slow zoom, all disabled under prefers-reduced-motion. Scenes are pure CSS/inline SVG, no external images. favicon.svg removed.
 - **v1.8.19** Sign-in page heading now reads 'Phone Firmware Upgrade' instead of 'LAWA Firmware Upgrade'. (LAWA still appears in the Help guide and the HTTPS certificate name.)
 - **v1.8.18** Favicon: blue-to-cyan rounded tile with a phone showing an upward 'upgrade' arrow, inlined in index.html as an SVG data URI (no extra file or request; favicon.svg in the repo is the same artwork for reuse).
 - **v1.8.17** Clock text and the icon row (user, key, sign-out, pin) are centred in the left menu.
