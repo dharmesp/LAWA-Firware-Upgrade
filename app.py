@@ -50,7 +50,7 @@ DEFAULT_SETTINGS = dict(
 app = FastAPI()
 
 COOKIE = "pu_session"
-ADMIN_ONLY = ("/api/settings", "/api/cucm/options", "/api/loads/refresh-ssh", "/api/update/apply", "/api/users")
+ADMIN_ONLY = ("/api/settings", "/api/cucm/options", "/api/loads/refresh-ssh", "/api/update/apply", "/api/users")   # update/check is limited below
 PUBLIC = ("/api/auth/",)
 
 
@@ -1369,12 +1369,16 @@ PORT = int(os.environ.get("PHONEUPGRADE_PORT", "8080"))  # overridden per reques
 
 
 @app.get("/api/update/check")
-async def update_check():
+async def update_check(request: Request):
+    me = getattr(request.state, "me", None) or {}
+    if me.get("role") != "admin":                      # users only see the running version, never update info
+        return dict(current=updater.local_version())
     return await asyncio.to_thread(updater.check)
 
 
 @app.post("/api/update/apply")
 async def update_apply(request: Request):
+    audit.add("user", "Software update started by " + me_of(request), user=me_of(request))
     try:
         files = await asyncio.to_thread(updater.apply)
     except Exception as e:
