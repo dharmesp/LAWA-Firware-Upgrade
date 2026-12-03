@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Phone Upgrade</title>
-<script>(function(){var t=localStorage.getItem("pu-theme");if(!t)t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)})()</script>
+<script>(function(){var t=localStorage.getItem("pu-theme");if(!t)t=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t);if(localStorage.getItem("pu-pin")=="1")document.documentElement.classList.add("railpin")})()</script>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--bd:#e2e6ee;--bd2:#eef1f6;--tx:#1b2433;--mut:#6b7587;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--pri:#2563eb;--pri2:#1d4ed8;--soft:#f7f9fc}
 *{box-sizing:border-box}html,body{overflow-x:hidden}
@@ -177,6 +177,19 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 #login .srow button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#e8eefc;font-weight:600;cursor:pointer;min-width:74px}#login .srow button:hover{background:rgba(255,255,255,.16)}
 #login .sn{margin-top:5px;font-size:11.5px;color:#7f92b8;overflow-wrap:anywhere}
 .pager{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin:8px 2px;font-size:12.5px;color:var(--mut,#64748b)}.pager:empty{display:none}.pager button{padding:4px 10px}.pager button:disabled{opacity:.4;cursor:default}
+main{margin-left:56px;transition:margin-left .18s ease}.railpin main{margin-left:220px}
+#rail{position:fixed;top:46px;left:0;bottom:0;width:56px;background:var(--card);border-right:1px solid var(--bd);z-index:15;overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:10px 8px;transition:width .18s ease .06s,box-shadow .18s,transform .18s}
+#rail:hover,.railpin #rail{width:220px}#rail:hover{box-shadow:8px 0 26px rgba(15,23,42,.14)}.railpin #rail:hover{box-shadow:none}
+#rail a,#rail .pin{position:relative;display:flex;align-items:center;gap:14px;height:40px;padding:0 11px;border-radius:9px;white-space:nowrap;color:var(--mut);cursor:pointer;font-weight:600;font-size:13px;border:0;background:none;font-family:inherit;width:100%;text-align:left}
+#rail a svg,#rail .pin svg{flex:none;width:20px;height:20px}
+#rail a span,#rail .pin span{opacity:0;transition:opacity .12s}#rail:hover a span,#rail:hover .pin span,.railpin #rail a span,.railpin #rail .pin span{opacity:1}
+#rail a:hover,#rail .pin:hover{background:var(--soft);color:var(--tx)}
+#rail a.on{color:var(--pri);background:#eaf1ff}#rail a.on::before{content:"";position:absolute;left:-8px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:var(--pri)}
+[data-theme=dark] #rail a.on{background:#1d2c4a;color:#8db4ff}
+#rail .pin{margin-top:auto;font-weight:500;font-size:12.5px}.railpin #rail .pin{color:var(--pri)}
+.burger{display:none;border:0;background:none;font-size:20px;color:var(--tx);cursor:pointer;padding:2px 8px}
+body.locked>#rail{display:none}body.locked>main{margin-left:0}
+@media(max-width:760px){main,.railpin main{margin-left:0}.burger{display:block}#rail,.railpin #rail{transform:translateX(-100%);width:220px}.railopen #rail{transform:none;box-shadow:8px 0 26px rgba(15,23,42,.2)}#rail a span,#rail .pin span{opacity:1}#rail .pin{display:none}}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -205,7 +218,8 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
  </form>
 </div>
 <div class="foot">Designed, developed and maintained by <b>Dharmesh Patel</b></div></div>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-a" onclick="tab('a')">Audit log</a><a id="tab-h" onclick="tab('h')">Help</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<header><button type="button" class="burger" onclick="document.documentElement.classList.toggle('railopen')" aria-label="Menu">&#9776;</button><h1>Phone Upgrade</h1><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<nav id="rail" aria-label="Main menu" onclick="document.documentElement.classList.remove('railopen')"><a id="tab-d" class="on" onclick="tab('d')" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a id="tab-a" onclick="tab('a')" title="Audit log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Audit log</span></a><a id="tab-h" onclick="tab('h')" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></a><a id="tab-s" onclick="tab('s')" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><button type="button" class="pin" id="pinbtn" onclick="event.stopPropagation();togglePin()" title="Keep the menu open"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg><span id="pintxt">Pin menu</span></button></nav>
 <main>
 <section id="a" class="hid">
  <div class="card" style="padding:10px 12px"><div class="bar">
@@ -319,6 +333,8 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
+function togglePin(){const on=document.documentElement.classList.toggle('railpin');try{localStorage.setItem('pu-pin',on?'1':'0')}catch{}el('pintxt').textContent=on?'Unpin menu':'Pin menu'}
+try{if(document.documentElement.classList.contains('railpin'))el('pintxt').textContent='Unpin menu'}catch{}
 function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','h','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit();if(t=='h'&&!el('helpf').getAttribute('src'))el('helpf').src='/api/help'}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads','allowed_ips'];
 async function loadSettings(){settings=await api('/api/settings');renderNet();for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
