@@ -142,6 +142,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 @keyframes pls{from{transform:scale(.7);opacity:.5}to{transform:scale(1.5);opacity:1}}
 .dupbox{margin-top:8px;border:1px solid var(--bd2);border-radius:8px;background:var(--soft);padding:6px 10px;font-size:12.5px}.dupbox>div{display:flex;gap:8px;padding:2px 0}.dupbox span{width:190px;color:var(--mut);flex:none}
 .autot{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.5px;color:#fff;background:linear-gradient(90deg,#7c3aed,#2563eb);padding:1px 7px;border-radius:99px;margin-right:4px}
+.btns{display:flex;flex-direction:column;gap:5px}.btns button{width:100%;white-space:normal;line-height:1.2;padding:5px 6px}.btns button.dng{color:var(--bad);border-color:var(--bad);background:transparent}.btns button.dng:hover{background:rgba(220,38,38,.1)}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -321,7 +322,7 @@ function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td><b class=
 <td><span class="b cucm"></span><br><small class=cl></small></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td><div class=chips></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
-<td class=btns style="white-space:nowrap"></td>`;
+<td><div class=btns></div></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
  t1.onchange=()=>{sel[p.mac].t1=t1.value;refreshRow(p.mac)};t2.onchange=()=>{sel[p.mac].t2=t2.value;refreshRow(p.mac)};
@@ -363,7 +364,7 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
   if(p.state=='error')add('Retry',()=>act(()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'Retrying '+p.mac,'Retry failed'),'p');
   const gone=p.state=='gone'||(p.detail||'').includes('removed from CUCM');
   if(['waiting_reg','ready','stage2_ready','upgrading'].includes(p.state))add(p.auto?'Stop automation':'Automate',()=>p.auto?act(()=>api('/api/phones/'+p.mac+'/auto/stop',{method:'POST'}),'Automation stopped','Failed'):automate(p),p.auto?'':'p');
-  if(!busy&&!gone)add('Delete from CUCM',()=>dialog('Delete '+p.name+' from CUCM?','This deletes <b>'+esc(p.name)+'</b> from CUCM and removes it from this list. The phone itself is not touched.',[['Keep',closeDlg],['Delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' deleted from CUCM','Delete failed')},'p']]));
+  if(!busy&&!gone)add('Delete from CUCM',()=>dialog('Delete '+p.name+' from CUCM?','This deletes <b>'+esc(p.name)+'</b> from CUCM and removes it from this list. The phone itself is not touched.',[['Keep',closeDlg],['Delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' deleted from CUCM','Delete failed')},'p']]),'dng');
   if(p.state=='done'||p.state=='error'||p.state=='cancelled'||p.state=='gone')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
  stageUI(tr,p)}
 function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',S=sel[p.mac]||{t1:'',t2:''};
