@@ -140,6 +140,8 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 @keyframes shine{to{background-position:-200% 0}}
 .ck{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--mut)}.ck u{text-decoration:none}.ck i{width:7px;height:7px;border-radius:50%;background:var(--ok)}.ck.bad i{background:var(--bad)}.ck.busy i{background:var(--pri);animation:pls .7s ease-in-out infinite alternate}
 @keyframes pls{from{transform:scale(.7);opacity:.5}to{transform:scale(1.5);opacity:1}}
+.dupbox{margin-top:8px;border:1px solid var(--bd2);border-radius:8px;background:var(--soft);padding:6px 10px;font-size:12.5px}.dupbox>div{display:flex;gap:8px;padding:2px 0}.dupbox span{width:190px;color:var(--mut);flex:none}
+.autot{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.5px;color:#fff;background:linear-gradient(90deg,#7c3aed,#2563eb);padding:1px 7px;border-radius:99px;margin-right:4px}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -173,7 +175,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   <div class="bar">
    <input id="mac" name="phone-mac-entry" placeholder="MAC  AABB.CCDD.EEFF" size="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <select id="model" autocomplete="off"></select>
-   <button class="p" id="add">Add phone</button>
+   <button class="p" id="add">Add phone</button><label class="chk" title="Pick the latest CUCM firmware, then the MPP firmware from Settings, and run both stages automatically (the phone is not deleted afterwards)"><input type="checkbox" id="autoadd"> Auto-upgrade</label>
    <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
    <span id="addmsg" class="err"></span>
   </div>
@@ -301,13 +303,14 @@ async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{
 function applyMe(){const a=me.role=='admin';el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span><span class="nm">'+esc(me.username)+'</span><span class="rl">'+esc(me.role)+'</span><button onclick="logout()">Sign out</button>';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
 async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
-async function addOne(mac,model,ip){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip})})}
+async function addOne(mac,model,ip,auto){await api('/api/phones',{method:'POST',body:JSON.stringify({mac,model,ip,auto:!!auto})})}
 function setThemeLabel(){const d=document.documentElement.getAttribute('data-theme')=='dark';el('themebtn').textContent=d?'\u2600 Light':'\u263E Dark'}
 function toggleTheme(){const d=document.documentElement.getAttribute('data-theme')=='dark'?'light':'dark';document.documentElement.setAttribute('data-theme',d);localStorage.setItem('pu-theme',d);setThemeLabel()}
 setThemeLabel();
 function clearMac(){el('mac').value=''}
 clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
-el('add').onclick=async()=>{el('addmsg').textContent='';try{await addOne(el('mac').value,el('model').value,'');toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
+el('add').onclick=async()=>{el('addmsg').textContent='';const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
+ try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked);toast('Phone added to CUCM'+(el('autoadd').checked?' - automation on':''),'ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
@@ -354,11 +357,12 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
  q('.chips').innerHTML=chips(p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
  const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
  const b=q('.btns');const busy=p.state=='upgrading'||p.state=='adding';
- const key=p.state+p.error+(p.detail||'').includes('removed from CUCM');if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
+ const key=p.state+p.error+(p.detail||'').includes('removed from CUCM')+(p.auto?'A':'');if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
   if(['adding','waiting_reg','ready','stage2_ready','upgrading'].includes(p.state))add('Cancel',()=>cancelPhone(p),'');
   if(p.state=='error')add('Retry',()=>act(()=>api('/api/phones/'+p.mac+'/retry',{method:'POST'}),'Retrying '+p.mac,'Retry failed'),'p');
-  const gone=p.state=='gone'||(p.state=='done'&&p.s2=='done')||(p.detail||'').includes('removed from CUCM');
+  const gone=p.state=='gone'||(p.detail||'').includes('removed from CUCM');
+  if(['waiting_reg','ready','stage2_ready','upgrading'].includes(p.state))add(p.auto?'Stop automation':'Automate',()=>p.auto?act(()=>api('/api/phones/'+p.mac+'/auto/stop',{method:'POST'}),'Automation stopped','Failed'):automate(p),p.auto?'':'p');
   if(!busy&&!gone)add('Delete from CUCM',()=>dialog('Delete '+p.name+' from CUCM?','This deletes <b>'+esc(p.name)+'</b> from CUCM and removes it from this list. The phone itself is not touched.',[['Keep',closeDlg],['Delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/remove?cucm_too=true',{method:'POST'}),p.name+' deleted from CUCM','Delete failed')},'p']]));
   if(p.state=='done'||p.state=='error'||p.state=='cancelled'||p.state=='gone')add('Dismiss',()=>act(()=>api('/api/phones/'+p.mac+'/remove',{method:'POST'}),null,'Dismiss failed'))}
  stageUI(tr,p)}
@@ -374,16 +378,25 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  if(s1=='done')h1='<span class=okt>Done</span> - now on '+esc(p.active||p.cucm_load||S.t1);
  else if(s1=='skipped')h1='<span class=okt>Skipped</span> - phone stays on its current firmware';
  else if(run1)h1='<span class=sp></span>Upgrading to '+esc(p.plan[0][1])+' - '+esc(p.detail);
+ else if(can1&&p.auto)h1='<span class=autot>AUTO</span> picking firmware...';
  else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip</b>':'Pick a firmware, then Upgrade or Skip';
- else if(['adding','waiting_reg'].includes(st))h1='<span class=lock>Waits until the phone registers</span>';
+ else if(['adding','waiting_reg'].includes(st))h1=p.auto?'<span class=autot>AUTO</span> <span class=lock>starts when the phone registers</span>':'<span class=lock>Waits until the phone registers</span>';
  setH(q('.s1st'),h1);setBar(q('.s1bar'),run1?etaBar(p):s1=='done'?doneBar():'');
  let h2='';
  if(!p.mpp_capable)h2='<span class=lock>No MPP firmware - model not supported by Webex Calling</span>';
  else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
  else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
- else if(!['cancelled','error','done','gone'].includes(st))h2='<span class=lock>Locked until Stage 1 is done or skipped</span>';
+ else if(!['cancelled','error','done','gone'].includes(st))h2=p.auto?'<span class=autot>AUTO</span> <span class=lock>runs after Stage 1</span>':'<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
+function dupPhone(mm){const p=lastList.find(x=>x.mac==mm);closeDlg();
+ dialog('Phone already in the list','<b>SEP'+esc(mm)+'</b> is already being managed here:<div class="dupbox"><div><span>Model</span>'+esc(p.model)+'</div><div><span>Status</span>'+esc(p.state)+' - '+esc(p.detail||'')+'</div><div><span>IP</span>'+esc(p.ip||'-')+'</div><div><span>Firmware</span>'+esc(p.active||p.cucm_load||'-')+'</div></div>',
+  [['OK',closeDlg],['Show it',()=>{closeDlg();const r=rows[mm];if(r){r.scrollIntoView({behavior:'smooth',block:'center'});r.classList.remove('flash');void r.offsetWidth;r.classList.add('flash')}},'p']]);el('mac').select()}
+async function automate(p){let pl;try{pl=await api('/api/phones/'+p.mac+'/auto-plan')}catch(e){toast(e.message,'bad');return}
+ const row=(k,v)=>'<div><span>'+k+'</span>'+(v?esc(v):'<i>-</i>')+'</div>';
+ const body='<div class="dupbox">'+row('Phone',p.name+' ('+p.model+')')+row('Current firmware',pl.current||'not read yet')+row('Stage 1 target (latest on CUCM)',pl.stage1)+(pl.mpp_capable?row('Stage 2 target (MPP, from Settings)',pl.mpp):row('Stage 2','not supported for this model'))+'</div>'
+  +(pl.issues.length?'<div class="err" style="margin-top:8px;font-size:12.5px">Cannot automate: '+esc(pl.issues.join('; '))+'</div>':'<div class="mut" style="margin-top:8px">Runs each stage as soon as it can, skips Stage 1 if the phone is already on that firmware or newer. The phone reboots during each stage. It is <b>not</b> deleted from CUCM afterwards.</div>');
+ dialog('Automate this phone?',body,pl.issues.length?[['OK',closeDlg,'p']]:[['Cancel',closeDlg],['Start automation',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/auto',{method:'POST'}),'Automation started for '+p.mac,'Cannot automate')},'p']])}
 const doneBar=()=>'<div class="eta full"><i style="width:100%"></i><u>100%</u></div>';
 const etaBar=p=>'<div class="eta" data-s="'+(p.started||0)+'" data-e="'+(p.eta||300)+'"><i></i><u></u></div>';
 function tickEta(){const now=Date.now()/1000;for(const e of document.querySelectorAll('.ck')){const a=+e.dataset.a,b=e.dataset.b=='1',s=Math.max(0,Math.round(now-a));e.classList.toggle('busy',b);e.lastChild.textContent=b?'asking CUCM...':(e.classList.contains('bad')?'CUCM query failed ':'checked ')+(s<2?'just now':s+'s ago')}for(const e of document.querySelectorAll('.eta[data-s]')){const s=+e.dataset.s,E=+e.dataset.e||300,t=Math.max(0,now-s);

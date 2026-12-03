@@ -404,6 +404,7 @@ class AddIn(BaseModel):
     mac: str
     model: str
     ip: str = ""
+    auto: bool = False
 
 
 def norm_mac(s):
@@ -448,8 +449,13 @@ async def add_phone(body: AddIn):
     if body.model not in MODELS:
         raise HTTPException(400, "Unknown model")
     if mac in phones and phones[mac]["state"] != "removed":
-        raise HTTPException(409, "Already on dashboard")
+        raise HTTPException(409, f"SEP{mac} is already in the list below ({phones[mac]['model']}, {phones[mac]['detail'] or phones[mac]['state']}).")
     c = cucm()
+    plan = None
+    if body.auto:
+        plan = await auto_plan(dict(model=body.model, mpp_capable=MODELS[body.model]["mpp"], active="", cucm_load=""))
+        if plan["issues"]:
+            raise HTTPException(400, "Cannot automate: " + "; ".join(plan["issues"]))
     try:
         exists = await exists_batched(c, "SEP" + mac)
     except Exception as e:
@@ -460,7 +466,10 @@ async def add_phone(body: AddIn):
     p = dict(mac=mac, name="SEP" + mac, model=body.model, ip=body.ip.strip(), mpp_capable=MODELS[body.model]["mpp"],
              state="adding", reg="Unknown", cucm_load="", active="", inactive="", ping=False, web=False,
              cucm_inactive="", s1="pending", s2="pending", t1="", t2="", plan=[], step=0, phase="", detail="Adding to CUCM...", error="", log=[],
-             preexisting=False, started=0, reset_at=0, saw_down=False, added=time.time())
+             preexisting=False, started=0, reset_at=0, saw_down=False, added=time.time(),
+             auto=bool(plan), auto_plan=({"stage1": plan["stage1"], "mpp": plan["mpp"]} if plan else None))
+    if plan:
+        log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
     phones[mac] = p
     save_phones()
     asyncio.create_task(do_add(p, c))
@@ -499,6 +508,90 @@ def begin(p, kind, target):
     start_step(p)
 
 
+def ver_key(n):
+    return tuple(int(x) for x in re.findall(r"\d+", n))
+
+
+def is_current_or_newer(cur, target):
+    """True when the phone already runs target (or something newer) - never downgrade, never reflash the same load."""
+    c, t = ver_key(cur or ""), ver_key(target or "")
+    if len(c) < 3 or not t:
+        return False
+    return t[:len(c)] == c or c >= t
+
+
+async def auto_plan(p):
+    """What automation would do for this phone: latest CUCM firmware for the model, then the MPP firmware from Settings."""
+    ch = await get_loads(p["model"])
+    issues = []
+    latest = max(ch["stage1"], key=ver_key) if ch["stage1"] else ""
+    if not latest:
+        issues.append("no CUCM firmware found for this model (Settings: Save & test SSH, or add an extra load name)")
+    mpp = settings["mpp_loads"].get(p["model"], "") if p["mpp_capable"] else ""
+    if p["mpp_capable"] and not mpp:
+        issues.append(f"no MPP firmware set for {p['model']} in Settings")
+    return dict(stage1=latest, mpp=mpp, mpp_capable=p["mpp_capable"], issues=issues, current=p.get("active") or p.get("cucm_load") or "")
+
+
+def auto_step(p):
+    """Automation: runs whichever stage is next, using the plan the user approved. Never deletes the phone."""
+    if not p.get("auto"):
+        return
+    plan = p.get("auto_plan") or {}
+    if p["state"] == "ready" and p["s1"] == "pending":
+        cur = p["active"] or p["cucm_load"]
+        p.setdefault("auto_wait", time.time())
+        if not cur and time.time() - p["auto_wait"] < 90:
+            return                                   # give the version read a moment before deciding
+        t = plan.get("stage1", "")
+        if not t or is_current_or_newer(cur, t):
+            p["s1"] = "skipped"
+            log(p, f"Automation: already on {cur or 'current firmware'} - Stage 1 skipped")
+            after_stage1(p)
+        else:
+            log(p, f"Automation: starting Stage 1 -> {t}")
+            begin(p, "stage1", t)
+    elif p["state"] == "stage2_ready" and p["s2"] == "pending":
+        t = plan.get("mpp", "")
+        if not p["mpp_capable"] or not t:
+            p["auto"] = False
+            p["detail"] = "Automation stopped - no MPP firmware set in Settings"
+            log(p, p["detail"])
+            save_phones()
+            return
+        log(p, f"Automation: starting Stage 2 -> {t}")
+        begin(p, "mpp", t)
+
+
+@app.get("/api/phones/{mac}/auto-plan")
+async def get_auto_plan(mac: str):
+    return await auto_plan(get_phone(mac))
+
+
+@app.post("/api/phones/{mac}/auto")
+async def start_auto(mac: str):
+    p = get_phone(mac)
+    if p["state"] not in ("waiting_reg", "ready", "stage2_ready", "upgrading"):
+        raise HTTPException(409, f"Cannot automate in state {p['state']}")
+    plan = await auto_plan(p)
+    if plan["issues"]:
+        raise HTTPException(400, "Cannot automate: " + "; ".join(plan["issues"]))
+    p.update(auto=True, auto_plan=dict(stage1=plan["stage1"], mpp=plan["mpp"]))
+    p.pop("auto_wait", None)
+    log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
+    save_phones()
+    return p
+
+
+@app.post("/api/phones/{mac}/auto/stop")
+async def stop_auto(mac: str):
+    p = get_phone(mac)
+    p["auto"] = False
+    log(p, "Automation stopped by user (a stage already running will finish)")
+    save_phones()
+    return p
+
+
 @app.post("/api/phones/{mac}/stage1")
 async def stage1(mac: str, body: StageIn):
     p = get_phone(mac)
@@ -527,7 +620,7 @@ async def stage1_reopen(mac: str):
     p = get_phone(mac)
     if p["state"] != "stage2_ready":
         raise HTTPException(409, "Stage 1 can only be re-opened while Stage 2 has not started")
-    p.update(state="ready", s1="pending", detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
+    p.update(state="ready", s1="pending", auto=False, detail="Stage 1 re-opened - choose firmware and Upgrade, or Skip")
     log(p, "Stage 1 re-opened by user")
     save_phones()
     return p
@@ -637,7 +730,9 @@ async def do_apply(p, c, kind, target):
 async def finish(p, c):
     p["phase"] = ""
     mpp_done = p.get("s2") == "done"
-    if mpp_done and settings["auto_delete"] and not p["preexisting"]:
+    was_auto = p.get("auto")
+    p["auto"] = False
+    if mpp_done and settings["auto_delete"] and not p["preexisting"] and not was_auto:
         try:
             await asyncio.to_thread(axl_call, c.remove_phone, p["name"])
             log(p, "MPP done - removed from CUCM")
@@ -646,7 +741,7 @@ async def finish(p, c):
             log(p, f"Could not remove from CUCM: {e}")
             p["detail"] = "Done - but removal from CUCM failed"
     else:
-        p["detail"] = "Done" + (" (left in CUCM)" if not mpp_done else "")
+        p["detail"] = ("Done - MPP active" if mpp_done else "Done") + " - still in CUCM, delete it when you are ready"
     p["state"] = "done"
     save_phones()
 
@@ -735,7 +830,7 @@ async def cancel(mac: str, cucm_too: bool = False):
         raise HTTPException(404)
     if p["state"] in ("done", "cancelled"):
         return p
-    p.update(state="cancelled", phase="", plan=[], step=0, error="", detail="Cancelled by user")
+    p.update(state="cancelled", phase="", plan=[], step=0, error="", auto=False, detail="Cancelled by user")
     log(p, "Cancelled by user (a flash already started on the phone will still finish)")
     if cucm_too:
         try:
@@ -921,6 +1016,8 @@ async def monitor():
                 await asyncio.gather(*(observe(p, ris) for p in live))
                 for p in live:
                     evaluate(p)
+                for p in live:
+                    auto_step(p)
                 save_phones()
         except Exception as e:
             print("monitor error", e)
