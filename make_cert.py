@@ -31,6 +31,14 @@ def names():
             ips.add(ip)
     except Exception:
         pass
+    try:                                   # the address this PC uses to reach the network (UDP connect sends nothing)
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.5)
+        s.connect(("10.255.255.255", 1))
+        ips.add(s.getsockname()[0])
+        s.close()
+    except Exception:
+        pass
     return sorted(d for d in dns if d), sorted(ips)
 
 

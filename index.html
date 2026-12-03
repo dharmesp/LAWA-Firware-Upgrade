@@ -172,6 +172,10 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .cu .hb{margin-top:3px}
 .rreg{margin-top:4px;padding:2px 9px!important;font-size:11px!important;border-radius:999px!important;color:var(--mut)}
 #login .lalt{width:100%;margin-top:10px;padding:10px;border-radius:11px;border:1px solid rgba(255,255,255,.22);background:transparent;color:#c4d3f0;font-size:13px;cursor:pointer}#login .lalt:hover{background:rgba(255,255,255,.08)}
+#login .share{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}#login .sl{font-size:11px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#8ea1c9;margin-bottom:6px}
+#login .srow{display:flex;gap:8px}#login .srow input{flex:1;font-size:13px;padding:8px 10px;cursor:text}
+#login .srow button{padding:8px 14px;border-radius:9px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#e8eefc;font-weight:600;cursor:pointer;min-width:74px}#login .srow button:hover{background:rgba(255,255,255,.16)}
+#login .sn{margin-top:5px;font-size:11.5px;color:#7f92b8;overflow-wrap:anywhere}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -196,10 +200,11 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
   <button class="go" id="lb" type="submit">Sign in</button>
   <button type="button" class="lalt hid" id="lcancel" onclick="logout()">Cancel and sign out</button>
   <div class="lerr" id="lerr"></div>
+  <div class="share" id="lshare"><div class="sl">Share this app with your team</div><div class="srow"><input id="lurl" readonly onclick="this.select()" aria-label="App address"><button type="button" id="lcopy" onclick="copyUrl()">Copy</button></div><div class="sn" id="lname"></div></div>
  </form>
 </div>
 <div class="foot">Designed, developed and maintained by <b>Dharmesh Patel</b></div></div>
-<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-a" onclick="tab('a')">Audit log</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
+<header><h1>Phone Upgrade</h1><a id="tab-d" class="on" onclick="tab('d')">Dashboard</a><a id="tab-a" onclick="tab('a')">Audit log</a><a id="tab-h" onclick="tab('h')">Help</a><a id="tab-s" onclick="tab('s')">Settings</a><span style="margin-left:auto;display:flex;gap:10px;align-items:center"><button id="themebtn" class="theme-btn" title="Switch between light and dark" onclick="toggleTheme()"></button><span id="ver" class="mut"></span><span id="who"></span><button id="upd" onclick="checkUpdate(false)">Check for updates</button><span id="conn" class="mut"></span></span></header>
 <main>
 <section id="a" class="hid">
  <div class="card" style="padding:10px 12px"><div class="bar">
@@ -211,6 +216,10 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
  <div class="tw"><table class="aud"><colgroup><col style="width:150px"><col style="width:150px"><col style="width:140px"><col><col style="width:110px"></colgroup>
   <thead><tr><th>Date / time</th><th>Phone</th><th>Event</th><th>Details</th><th>By</th></tr></thead><tbody id="arows"></tbody></table></div>
  <div class="mut" style="margin:8px 4px">Times are shown in this computer's local time. The log is kept on disk and survives restarts and updates.</div>
+</section>
+<section id="h" class="hid">
+ <div class="bar" style="margin-bottom:8px"><a class="btnlink" href="/api/help" target="_blank">Open in a new tab</a><span class="mut">Quick-start guide for the team - how the upgrade flow works, step by step</span></div>
+ <iframe id="helpf" title="Help" style="width:100%;height:calc(100vh - 135px);min-height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff"></iframe>
 </section>
 <section id="d">
  <div class="card" style="padding:10px 12px">
@@ -307,7 +316,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 (()=>{const d=Object.getOwnPropertyDescriptor(Element.prototype,'innerHTML');Object.defineProperty(Element.prototype,'innerHTML',{get(){return d.get.call(this)},set(v){if(this._ih!==v){this._ih=v;d.set.call(this,v)}}})})();
 const el=id=>document.getElementById(id);let models={},loads={},rows={},sel={},settings={};
 const api=async(u,o={})=>{const r=await fetch(u,{headers:{'Content-Type':'application/json'},...o});if(r.status==401&&started&&!u.startsWith('/api/auth/'))showLogin();if(!r.ok){let m=r.statusText;try{m=(await r.json()).detail||m}catch{}throw new Error(m)}return r.json()};
-function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit()}
+function tab(t){if(t=='s'&&(!me||me.role!='admin'))t='d';for(const x of['d','a','h','s']){el(x).classList.toggle('hid',x!=t);el('tab-'+x).classList.toggle('on',x==t)}if(t=='s')loadSettings();if(t=='a')loadAudit();if(t=='h'&&!el('helpf').getAttribute('src'))el('helpf').src='/api/help'}
 const SF=['host','username','axl_version','tftp','load_server','devicePoolName','commonPhoneConfigName','locationName','callingSearchSpaceName','sipProfileName','owner_type','owner_user','ssh_host','ssh_user','line_dn','line_partition','extra_loads','allowed_ips'];
 async function loadSettings(){settings=await api('/api/settings');renderNet();for(const k of SF)el('s_'+k).value=settings[k]||'';el('s_auto_delete').checked=!!settings.auto_delete;el('sshinfo').textContent=sshInfoText(settings);el('s_assign_line').checked=settings.assign_line!==false;
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
@@ -359,11 +368,14 @@ async function addUser(){try{users=await api('/api/users',{method:'POST',body:JS
 async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponent(users[i].username),{method:'PUT',body:JSON.stringify({role:r})});toast('Role updated','ok')}catch(e){toast(e.message,'bad')}renderUsers();renderGlance()}
 function userPw(i){const n=users[i].username;dialog('Set temporary password for '+n,'<input id="np" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" style="width:100%"><div class="mut" style="margin-top:6px">They will be asked to choose their own password at next sign-in (not applied when you reset your own).</div>',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
 function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
-function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lcancel').classList.toggle('hid',!ch);el('lmode').value=ch?'2':'';
+function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lcancel').classList.toggle('hid',!ch);el('lshare').classList.toggle('hid',ch);if(!window._shareLoaded){window._shareLoaded=1;fetch('/api/auth/info').then(r=>r.json()).then(i=>{el('lurl').value=i.url;el('lname').textContent=i.name!=i.url?'or by PC name: '+i.name:''}).catch(()=>{})}el('lmode').value=ch?'2':'';
  el('lt').textContent=ch?'Set your own password':'Sign in';el('ls').textContent=ch?'You signed in with a temporary password. Choose a new one to continue.':'Sign in with the account your administrator gave you.';el('lb').textContent=ch?'Save password & continue':'Sign in';el('lerr').textContent='';setTimeout(()=>el(ch?'lp2':'lu').focus(),60)}
 const showLogin=()=>loginView('login'),showChange=()=>loginView('change');
 function changePw(){dialog('Change password','<div class="pwf"><label>Current password</label><input id="pw0" type="password" autocomplete="current-password"><label>New password (at least 8 characters)</label><input id="pw1" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pw2" type="password" autocomplete="new-password"></div>',
  [['Cancel',closeDlg],['Change password',async()=>{if(el('pw1').value!=el('pw2').value){toast('The two new passwords do not match','bad');return}try{await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:el('pw0').value,new:el('pw1').value})});closeDlg();toast('Password changed','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('pw0').focus(),30)}
+function copyUrl(){const t=el('lurl').value,b=el('lcopy'),done=()=>{b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1800)};
+ const fallback=()=>{const i=el('lurl');i.select();try{document.execCommand('copy');done()}catch{b.textContent='Press Ctrl+C'}};
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,fallback);else fallback()}
 function togglePw2(){const h=el('lp2').type=='password';el('lp2').type=el('lp3').type=h?'text':'password';el('eye2').textContent=h?'Hide':'Show'}
 function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'password';el('lp2').type=p.type;el('eye').textContent=h?'Hide':'Show'}
 async function doLogin(){const ch=el('lmode').value=='2',e=el('lerr');e.textContent='';

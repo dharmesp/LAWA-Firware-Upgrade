@@ -1,5 +1,6 @@
 """Phone firmware upgrade dashboard: FastAPI backend + monitor loop."""
 import asyncio
+import html as htmllib
 import ipaddress
 import json
 import os
@@ -134,6 +135,11 @@ def _set_cookie(resp, tok, secure=False):
 def auth_me(request: Request):
     me = auth.session_user(request.cookies.get(COOKIE))
     return {"user": me}
+
+
+@app.get("/api/auth/info")
+def auth_info(request: Request):
+    return app_urls(request)
 
 
 @app.post("/api/auth/login")
@@ -307,6 +313,31 @@ class SettingsIn(BaseModel):
     model_config = {"extra": "allow"}
 
 
+def primary_ip():
+    """This PC's main network address (the one used to reach the network). A UDP 'connect' sends nothing."""
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.5)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        if ip and not ip.startswith("127."):
+            return ip
+    except Exception:
+        pass
+    ips = local_ips()
+    return ips[0] if ips else ""
+
+
+def app_urls(request):
+    """Addresses teammates can use to open this app (local network IP first, PC name as the alternative)."""
+    port = request.url.port or PORT
+    scheme = request.url.scheme
+    ip = primary_ip()
+    name = f"{scheme}://{socket.gethostname()}:{port}"
+    return dict(url=f"{scheme}://{ip}:{port}" if ip else name, name=name)
+
+
 def local_ips():
     out = set()
     try:
@@ -321,7 +352,11 @@ def local_ips():
 @app.get("/api/settings")
 def get_settings(request: Request):
     s = dict(settings)
-    s["net"] = dict(hostname=socket.gethostname(), ips=local_ips(), port=request.url.port or PORT,
+    ips = local_ips()
+    first = primary_ip()
+    if first and first in ips:
+        ips.remove(first)
+    s["net"] = dict(hostname=socket.gethostname(), ips=([first] if first else []) + ips, port=request.url.port or PORT,
                     your_ip=request.client.host if request.client else "")
     s["has_password"] = bool(s.pop("password"))
     s["has_ssh_password"] = bool(s.pop("ssh_password", ""))
@@ -1283,6 +1318,19 @@ async def startup():
         print("\n" + bar + "\n  First start - built-in administrator created\n  Username: admin\n  Password: " + pw + "\n  (shown once; change it in Settings > Users. Delete users.json to reset.)\n" + bar + "\n", flush=True)
     load_state()
     asyncio.create_task(monitor())
+
+
+@app.get("/api/help")
+def help_page(request: Request):
+    """The team quick-start guide (docs/Team-Quick-Start.html) for any signed-in user, with this app's real address filled in."""
+    f = BASE / "docs" / "Team-Quick-Start.html"
+    if not f.exists():
+        raise HTTPException(404, "Help guide not found (docs/Team-Quick-Start.html)")
+    page = f.read_text(encoding="utf-8")
+    u = app_urls(request)
+    shown = f"<b>{htmllib.escape(u['url'])}</b>" + (f" (or <b>{htmllib.escape(u['name'])}</b>)" if u["name"] != u["url"] else "")
+    page = page.replace('<span class="ph">https://&lt;PC-NAME&gt;:8080</span>', shown)
+    return HTMLResponse(page)
 
 
 @app.get("/api/audit")
