@@ -170,6 +170,7 @@ body.locked>header,body.locked>main,body.locked>.wm{display:none}
 .rip{padding:1px 7px!important;margin:0!important;font-size:13px!important;line-height:1.3;border-radius:999px!important}
 .pw{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--mut);margin-top:7px}.pw .dot+.dot,.pw .pt+.dot{margin-left:6px}
 .cu .hb{margin-top:3px}
+.rreg{margin-top:4px;padding:2px 9px!important;font-size:11px!important;border-radius:999px!important;color:var(--mut)}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -375,12 +376,15 @@ function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=phone><b class=mac></b><br><small class=model></small><div class=iprow><a class=ip target=_blank></a><button class=rip title="Ask CUCM for the IP again">&#8635;</button></div><div class=ipw></div><small class=age></small></td>
-<td class=cu><span class="b cucm"></span><div><small class=cl></small></div><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
+<td class=cu><span class="b cucm"></span><div><small class=cl></small></div><button class=rreg title="Ask CUCM for this phone's registration status right now">&#8635; Check now</button><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
 <td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
 <td><div class=pipe></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
 <td><div class=btns></div></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
+ tr.querySelector('.rreg').onclick=async()=>{const b=tr.querySelector('.rreg');b.disabled=true;b.innerHTML='<span class=sp></span> asking CUCM...';
+  const r=await act(()=>api('/api/phones/'+p.mac+'/refresh',{method:'POST'}),null,'CUCM check failed');b.disabled=false;b.innerHTML='&#8635; Check now';
+  if(r)toast(r.found?'CUCM says: '+r.status+(r.ip?' - '+r.ip:''):'CUCM has no registration record for this phone yet',r.found&&r.status=='Registered'?'ok':'')};
  t1.onchange=()=>{sel[p.mac].t1=t1.value;refreshRow(p.mac)};t2.onchange=()=>{sel[p.mac].t2=t2.value;refreshRow(p.mac)};
  fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
  getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.latest_stage1||L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||L.latest_mpp||'';
@@ -425,7 +429,7 @@ function setT(n,t){t=t||'';if(n.textContent!==t){const first=n.textContent==='';
 setInterval(()=>{const now=Date.now()/1000;for(const m in rows){const tr=rows[m],a=tr.querySelector('.age');if(tr._chk){const s=Math.max(0,Math.round(now-tr._chk));a.textContent='checked '+(s<2?'just now':s+'s ago')}else a.textContent=''}},1000);
 function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').append(tr)}const q=s=>tr.querySelector(s);
  q('.mac').textContent=p.mac;q('.model').textContent=p.model+(p.preexisting?' (existed in CUCM)':'');
- setH(q('.hb'),hbSvg(p));setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
+ setH(q('.hb'),hbSvg(p));setT(q('.ip'),p.ip||'');if(p.ip)q('.ip').href='http://'+p.ip+'/';else q('.ip').removeAttribute('href');q('.ipw').innerHTML=p.ip?'':(['cancelled','error'].includes(p.state)?'<span class=mut>no IP</span>':(p.ris_error?'<span class=err>CUCM lookup failed: '+esc(p.ris_error)+'</span>':'<span class=sp></span><span class=mut>looking up IP in CUCM'+(p.ris_seen===false?' (CUCM has no record of this phone yet)':'')+'...</span>'));tr._chk=p.checked||0;q('.rip').classList.toggle('hid',['cancelled','done'].includes(p.state));q('.rreg').classList.toggle('hid',['adding','cancelled','gone','done'].includes(p.state));q('.dot').className='dot'+(p.ping?' on':'');q('.web').className='dot web'+(p.web?' on':'');
  {const k=q('.cl');if(['adding','cancelled','gone','done'].includes(p.state)||!p.ris_at){if(k.firstChild)k.textContent=''}
  else{let e=k.firstChild;if(!e||!e.classList||!e.classList.contains('ck')){k.textContent='';e=document.createElement('span');e.className='ck';e.innerHTML='<i></i><u></u>';k.append(e)}
   e.dataset.a=p.ris_at;e.dataset.b=p.ris_busy?1:0;e.classList.toggle('bad',!!p.ris_error)}}

@@ -864,6 +864,7 @@ async def refresh(mac: str):
     except Exception as e:
         raise HTTPException(502, f"Could not reach CUCM: {e}")
     r = ris.get(p["name"])
+    p.update(ris_at=time.time(), ris_error="", ris_busy=False, ris_seen=bool(r))
     await observe(p, ris)
     evaluate(p)
     save_phones()
