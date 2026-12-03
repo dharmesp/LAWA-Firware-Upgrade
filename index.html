@@ -200,6 +200,17 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
 #rail .pin{margin-top:0}
 #s[data-sec]{grid-template-columns:minmax(0,980px)}#s[data-sec] .card[data-sec]{display:none}
 #s[data-sec=cucm] .card[data-sec=cucm],#s[data-sec=ssh] .card[data-sec=ssh],#s[data-sec=defaults] .card[data-sec=defaults],#s[data-sec=firmware] .card[data-sec=firmware],#s[data-sec=network] .card[data-sec=network],#s[data-sec=users] .card[data-sec=users]{display:block}
+.ps-pend{box-shadow:inset 0 3px 0 #d5dbe6}
+.ps-done{box-shadow:inset 0 3px 0 #22c55e;background:rgba(34,197,94,.07)}
+.ps-skip{box-shadow:inset 0 3px 0 #94a3b8;background:repeating-linear-gradient(135deg,rgba(148,163,184,.14) 0 6px,transparent 6px 12px)}
+.ps-cur{box-shadow:inset 0 3px 0 var(--pri);background:rgba(37,99,235,.07);animation:psb 1.4s ease-in-out infinite}
+.ps-err{box-shadow:inset 0 3px 0 #ef4444;background:rgba(239,68,68,.09)}
+.ps-stop{box-shadow:inset 0 3px 0 #f59e0b;background:rgba(245,158,11,.09)}
+.ps-na{box-shadow:inset 0 3px 0 #eef1f6;opacity:.6}
+[data-theme=dark] .ps-pend{box-shadow:inset 0 3px 0 #2a3342}[data-theme=dark] .ps-na{box-shadow:inset 0 3px 0 #1d2430}
+@keyframes psb{50%{background:rgba(37,99,235,.15);box-shadow:inset 0 3px 0 rgba(37,99,235,.28)}}
+.lglink{display:inline-block;margin-top:6px;font-size:11.5px;color:var(--mut);cursor:pointer;text-decoration:underline dotted}.lglink:hover{color:var(--pri)}
+td .detail{margin-top:4px;line-height:1.35}
 </style></head><body>
 <div id="login" class="hid"><div class="bg"></div><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
 <div class="wrap">
@@ -259,7 +270,7 @@ body.locked>#rail{display:none}body.locked>main{margin-left:0}
   </div>
   <div id="bulkbox" class="hid" style="margin-top:8px"><textarea id="bulk" name="bulk-entry" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other" rows="3" cols="60" placeholder="One per line:  MAC, model&#10;AABBCCDDEEFF, 8851"></textarea><br><button onclick="bulkAdd()">Add all</button></div>
  </div>
- <div class="tw"><table><colgroup><col style="width:15%"><col style="width:14%"><col style="width:12%"><col style="width:15%"><col style="width:15%"><col style="width:21%"><col style="width:8%"></colgroup><thead><tr><th>Phone</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th>Progress</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+ <div class="tw"><table><colgroup><col style="width:17%"><col style="width:16%"><col style="width:13%"><col style="width:22%"><col style="width:20%"><col style="width:12%"></colgroup><thead><tr><th>Phone</th><th>CUCM</th><th>Firmware</th><th>Stage 1 - CUCM firmware</th><th>Stage 2 - MPP firmware</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
  <p id="empty" class="mut" style="text-align:center;padding:24px">No phones yet. Enter a MAC and model above - the phone is added to CUCM with line 1, then registers when powered on (DHCP option 150).</p>
 </section>
 <section id="s" class="hid">
@@ -440,10 +451,9 @@ function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d
 function fill(selEl,items,cur,ph){const o=['<option value="">'+esc(ph)+'</option>'];const list=items.slice();if(cur&&!list.includes(cur))list.unshift(cur);
  for(const x of list)o.push('<option value="'+esc(x)+'"'+(x==cur?' selected':'')+'>'+esc(x)+'</option>');selEl.innerHTML=o.join('');selEl.value=cur||''}
 function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=phone><b class=mac></b><br><small class=model></small><div class=iprow><a class=ip target=_blank></a><button class=rip title="Ask CUCM for the IP again">&#8635;</button></div><div class=ipw></div><small class=age></small></td>
-<td class=cu><span class="b cucm"></span><div><small class=cl></small></div><button class=rreg title="Ask CUCM for this phone's registration status right now">&#8635; Check now</button><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
-<td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
-<td><div class=pipe></div><div class=detail></div><div class=err></div><details><summary class=mut>log</summary><pre></pre></details></td>
-<td><div class=btns></div></td>`;
+<td class="cu"><span class="b cucm"></span><div><small class=cl></small></div><button class=rreg title="Ask CUCM for this phone's registration status right now">&#8635; Check now</button><div class=pw><span class="dot"></span><span class=pt>ping</span><span class="dot web"></span>web</div><div class=hb></div></td><td class=fw><div class=act><span class=actv></span><span class=actw></span></div><div style="margin-top:4px"><small class=cuc></small></div></td>
+<td class=tg1><select class=t1></select><div class="sbtns s1btns"></div><div class="sst s1st"></div><div class="s1bar"></div><small class=tgmsg></small><div class=detail></div><div class=err></div></td><td class=tg2><select class=t2></select><div class="sbtns s2btns"></div><div class="sst s2st"></div><div class="s2bar"></div></td>
+<td class=ac><div class=btns></div><a class=lglink>log</a></td>`;
  const t1=tr.querySelector('.t1'),t2=tr.querySelector('.t2');sel[p.mac]=sel[p.mac]||{t1:p.t1||'',t2:p.t2||''};
  tr.querySelector('.rip').onclick=()=>refreshIp(p.mac,tr);
  tr.querySelector('.rreg').onclick=async()=>{const b=tr.querySelector('.rreg');b.disabled=true;b.innerHTML='<span class=sp></span> asking CUCM...';
@@ -471,7 +481,7 @@ function hbSvg(p){const h=p.ping_hist||[];if(h.length<2)return '';
   let e=k-1;while(e>=0&&h[e][1]==1)e--;if(e>=0&&now-h[e][0]<=WIN){let b=e;while(b>0&&h[b-1][1]==0)b--;txt='back after '+fm(Math.max(1,h[e+1][0]-h[b][0]))+' down - '+txt}}
  else txt='no reply for '+fm(now-h[k][0]);
  return '<svg class="hbsvg" width="'+W+'" height="24" viewBox="0 0 '+W+' 24"><line x1="0" y1="12" x2="'+W+'" y2="12" class="hbg"/><path d="'+dn+'" class="hbd"/><path d="'+up+'" class="hbu"/></svg><div class="hbt '+(cur?'':'bad')+'">'+esc(txt)+'</div>'}
-function pipe(p){const st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',mpp=!!p.mpp_capable;
+function pipeStates(p){const st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',mpp=!!p.mpp_capable;
  const names=['Added','Registered','Stage 1'].concat(mpp?['Stage 2 MPP']:[],['Done']),last=names.length-1,s2i=mpp?3:-1;
  const reg=(p.log||[]).some(l=>l.includes('Registered (load'))||s1!='pending';
  const prog=()=>s2=='running'?s2i:s1=='running'?2:(s1=='done'||s1=='skipped')?(mpp?3:last):reg?2:((p.log||[]).some(l=>l.includes('Added to CUCM')||l.includes('already existed'))?1:0);
@@ -479,12 +489,18 @@ function pipe(p){const st=p.state,s1=p.s1||'pending',s2=p.s2||'pending',mpp=!!p.
  if(st=='adding')at=0;else if(st=='waiting_reg')at=1;else if(st=='ready')at=2;else if(st=='stage2_ready')at=s2i;
  else if(st=='upgrading')at=(p.plan&&p.plan.length&&p.plan[0][0]=='mpp')?s2i:2;
  else if(st=='done')at=names.length;else if(st=='error'){at=prog();mode='err'}else{at=prog();mode='stop'}
- const hint=['Phone is being added to CUCM','Waiting for the phone to register with CUCM','Choose firmware, then Upgrade or Skip','Stage 2: migrating to MPP',''];
- return names.map((n,i)=>{let c='pend',t=n;
+ const out=names.map((n,i)=>{let c='pend',t=n;
   if(i<at){c='done';if(i==2&&s1=='skipped'){c='skip';t='Stage 1 skipped'}}
   else if(i==at)c=mode;
-  const tip=i==at?(p.detail||hint[Math.min(i,3)]||n):n;
-  return '<span class="stp '+c+'" title="'+esc(tip)+'">'+esc(t)+'</span>'}).join('')}
+  return [c,t]});
+ return {out,at,s2i,mpp,last}}
+function pipe(p){const r=pipeStates(p);return r.out.map(([c,t],i)=>'<span class="stp '+c+'" title="'+esc(i==r.at?(p.detail||t):t)+'">'+esc(t)+'</span>').join('')}
+/* The five steps are painted onto the table cells themselves (top bar + tint): Phone=Added, CUCM/Firmware=Registered, Stage 1, Stage 2, actions=Done. */
+function paint(tr,p){const r=pipeStates(p),q=x=>tr.querySelector(x);
+ const map=[['.phone',0],['.cu',1],['.fw',1],['.tg1',2],['.tg2',r.mpp?r.s2i:-1],['.ac',r.last]];
+ for(const [sel2,i] of map){const td=q(sel2),c=i<0?'na':r.out[i][0];if(td.dataset.ps!==c){td.dataset.ps=c;td.classList.remove('ps-pend','ps-done','ps-skip','ps-cur','ps-err','ps-stop','ps-na');td.classList.add('ps-'+c)}}
+ let host=q('.tg1');if(r.mpp&&(r.at==r.s2i||(r.at>=r.last&&p.state!='cancelled')))host=q('.tg2');
+ if(tr._dh!==host){tr._dh=host;host.append(q('.detail'),q('.err'))}}
 async function refreshIp(mac,tr){const b=tr.querySelector('.rip');b.disabled=true;b.innerHTML='<span class=sp></span>';
  const r=await act(()=>api('/api/phones/'+mac+'/refresh',{method:'POST'}),null,'Refresh failed');b.disabled=false;b.innerHTML='&#8635;';
  if(!r)return;if(r.found&&r.ip)dialog('CUCM reports an IP','Status: <b>'+esc(r.status)+'</b><br>IP: <b>'+esc(r.ip)+'</b><br>Ping: '+(r.ping?'replies':'no reply yet')+' &middot; Phone web: '+(r.web?'reachable':'not reachable yet'),[['OK',closeDlg,'p']]);
@@ -499,8 +515,8 @@ function upd(p){let tr=rows[p.mac];if(!tr){tr=rows[p.mac]=mk(p);el('rows').appen
   e.dataset.a=p.ris_at;e.dataset.b=p.ris_busy?1:0;e.classList.toggle('bad',!!p.ris_error)}}
  const c=q('.cucm');c.textContent=p.state=='adding'?'adding...':p.state=='cancelled'?'cancelled':p.reg;c.className='b cucm '+(p.reg=='Registered'?'ok':p.reg=='Unregistered'?'warn':'');
  setT(q('.actv'),p.active);q('.actv').style.fontWeight='600';q('.actw').innerHTML=p.active?'':(!p.ip?'<span class=mut>waiting for IP...</span>':p.web_diag?'<span class=err>Cannot read phone web page: '+esc(p.web_diag)+'</span> <a href=# class=wr>show details</a>':p.ping?'<span class=sp></span><span class=mut>reading phone web page...</span>':'<span class=sp></span><span class=mut>waiting for phone to answer ping...</span>');const wr=q('.wr');if(wr)wr.onclick=ev=>{ev.preventDefault();act(()=>api('/api/phones/'+p.mac+'/web-raw'),null,'Cannot read page').then(x=>x&&dialog('Phone page text (what the app sees)','<pre>'+esc(x.text)+'</pre>',[['Close',closeDlg,'p']]))};q('.cuc').innerHTML=p.cucm_load||p.cucm_inactive?'CUCM active <b>'+esc(p.cucm_load||'-')+'</b><br>inactive '+esc(p.cucm_inactive||'-'):'<span class=mut>not reported yet</span>';
- setH(q('.pipe'),pipe(p));q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
- const pre=q('pre'),open=q('details').open;{const lt=p.log.join(String.fromCharCode(10));if(pre._t!==lt){pre._t=lt;pre.textContent=lt}}
+ paint(tr,p);q('.detail').innerHTML=(['adding','waiting_reg','upgrading'].includes(p.state)?'<span class=sp></span>':'')+esc(p.detail);q('.err').textContent=p.error;
+ tr._log=p.log.join(String.fromCharCode(10));q('.lglink').onclick=()=>dialog('Log - '+p.name,'<pre style="max-height:55vh;overflow:auto;white-space:pre-wrap">'+esc(tr._log||'(empty)')+'</pre>',[['Close',closeDlg,'p']]);
  const b=q('.btns');const busy=p.state=='upgrading'||p.state=='adding';
  const key=p.state+p.error+(p.detail||'').includes('removed from CUCM')+(p.auto?'A':'');if(b.dataset.k!=key){b.dataset.k=key;b.replaceChildren();
   const add=(t,f,cls)=>{const x=document.createElement('button');x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);b.append(' ')};
