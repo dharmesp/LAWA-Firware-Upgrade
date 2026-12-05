@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.54)
+## Current state (v1.8.55)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.55** Removed the green 'live' text at the far right of the top bar (#conn is hidden; the App chip says the same thing). When the live stream drops the App chip is refreshed immediately so it turns red without waiting for its 15 s poll.
 - **v1.8.54** Connection chips print no word when healthy (the green check says it); the word (Down / ... / Off) only appears for a problem, not-yet-checked or not-set-up chip.
 - **v1.8.53** Connection chips use animated icons instead of dots: green check (draws itself, soft pulse ring), red cross (draws, shakes, red pulse ring), amber spinner while not yet checked, grey dash when not set up. Icons are only rebuilt when a state changes (tooltips update in place) so the animation does not restart every 15 s; reduced-motion shows static icons.
 - **v1.8.52** The connection chips moved from the top of the Dashboard into the fixed top bar, just before the theme button, to save space; they are visible on every page and refresh every 15 s whenever the tab is visible.

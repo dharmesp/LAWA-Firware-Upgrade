@@ -147,7 +147,7 @@ body.locked{padding-top:0}body.locked>header,body.locked>main,body.locked>.wm{di
 
 .subtabs{display:flex;gap:6px;margin:0 0 10px}.subtabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .lc td{line-height:1.35}.lc td small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}.lc td .b{white-space:nowrap}.lc td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.health{display:flex;gap:6px;flex-wrap:nowrap;margin:0 4px 0 0}.hc{display:inline-flex;align-items:center;gap:7px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid var(--bd2);background:var(--soft);color:var(--fg,inherit);cursor:pointer;user-select:none}
+.hc.ok{padding-right:11px}#conn{display:none}.health{display:flex;gap:6px;flex-wrap:nowrap;margin:0 4px 0 0}.hc{display:inline-flex;align-items:center;gap:7px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid var(--bd2);background:var(--soft);color:var(--fg,inherit);cursor:pointer;user-select:none}
 .hc .ic{width:15px;height:15px;flex:none;overflow:visible}.hc .ring{transform-box:fill-box;transform-origin:center;opacity:0}
 .hc.ok .ring,.hc.bad .ring{animation:hcpulse 2.6s ease-out infinite}.hc .mk{stroke-dasharray:18;stroke-dashoffset:18;animation:hcdraw .6s .1s ease-out forwards}
 .hc.bad .ic{animation:hcshake .5s .55s ease-in-out 2}.hc .spinic{animation:sp 1s linear infinite}
@@ -879,7 +879,7 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
  dialog('Restarting','<span class="spin"></span>Update installed. Restarting the app...',[]);
  setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
 async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent=' · v'+r.current+(r.update_available?' •':'');el('ver').classList.toggle('avail',!!r.update_available);el('ver').title='Version '+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').classList.add('p');checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
- const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut'};
+ const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut';loadHealth()};
  tab('d');loadHealth();if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)toast('CUCM is not set up yet - open Settings to enter the CUCM address and login','bad')}}
 boot();
 </script><div id="toasts"></div></body></html>
