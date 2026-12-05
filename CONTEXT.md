@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.26)
+## Current state (v1.8.27)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.27** Sign-in page redesign: split layout - the scene fills the left, the form sits in a full-height frosted panel on the right (slides in; stacks under the heading below 860px; credit line bottom-left). Every background now moves slowly (30-90 s loops, transform/opacity only): the Ocean (scene 4, the user's favourite) is three seamless wave layers sliding at different speeds with foam lines, a gentle bob and a drifting shimmer, and it is the scene the sign-in page always opens on (then rotates every 40 s); network = two parallax node layers that drift and twinkle; blue/aurora/sunset = drifting colour clouds; dots = slowly drifting grid with a breathing glow. Off-screen scenes are paused; inside the app (#appbg) all motion is paused (still image) to save CPU; prefers-reduced-motion turns it all off. Left menu default: pinned for admins, collapsed (unpinned) for regular users; once someone clicks the pin their own choice (pu-pin) wins. Decided by role in applyMe, so there is no flash.
 - **v1.8.26** The owner tag now sits above the MAC address line in the Phone cell (admins only).
 - **v1.8.25** Per-user phone lists. Each phone's 'by' is its owner. Users see and can act on only their own phones; admins see all, with an owner chip in the Phone cell (click to reassign, PUT /api/phones/{mac}/owner, admin only) and a Show filter (All users / Mine / Unassigned / each user). Enforced on the server: guard middleware returns 403 for any /api/phones/{mac}/... of someone else's phone, GET /api/phones and the /api/stream live feed are filtered (visible/owns helpers), adding a MAC owned by someone else answers 'already being managed by NAME - ask an administrator to reassign it' with no other details. Phones from before this version have no owner = 'Unassigned', admin-only until assigned. Audit entries now carry 'owner'; users see only entries for their own phones and their own actions (list and CSV), admins see everything and an owner name next to the phone. CUCM polling is unchanged (still one batch for all phones). Decisions: deleted user's phones stay with their name until reassigned; Automate runs as the phone's owner.
 - **v1.8.24** Dark theme is the default for everyone (previously it followed the computer's colour setting). The Light/Dark button still works and the choice is remembered per browser (pu-theme), so anyone who already picked a theme keeps it.
