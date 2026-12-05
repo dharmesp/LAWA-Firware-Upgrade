@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.57)
+## Current state (v1.8.58)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.58** MAC field takes ANY layout: separators (. : - _ / , ; space/tab) are ignored in any mix and any grouping (AA:BB.CCDD-EEFF works), upper or lower case, optional SEP prefix. Still refused: letters outside A-F, anything but 12 digits, all-zero / all-F and group addresses. Replaces the fixed list of formats from v1.8.57 (server norm_mac and page parseMac).
 - **v1.8.57** Strict MAC validation. Server (norm_mac, the only gate for adding a phone): accepts AABBCCDDEEFF, AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF, AA BB CC DD EE FF, each optionally with a SEP prefix; refuses stray characters, wrong length, mixed separators, all-zero / all-F and group (multicast) addresses with a specific message (before, every non-hex character was silently stripped, so typos could slip through and a SEP prefix broke because the E counted as a digit). Page: the field checks as you type (red border + message on a bad character, green when valid), checks length when you leave the field, capitalises letters as you type, rewrites a valid MAC as AABB.CCDD.EEFF, and Add phone is blocked with the message instead of calling the server.
 - **v1.8.56** Stars: a user earns 1 star each time Stage 2 (MPP) really completes on one of their phones (complete_step -> award_star; phones that were already on MPP and skipped give nothing, so it cannot be farmed). Counts live in stars.json (gitignored, in the updater KEEP list), removed when the user is deleted; the phone is stamped with star_t / star_n and an audit 'Star earned' entry is written. UI: gold star + count badge at the far top right of every page (kept fresh by /api/status, which now returns stars); when a new star arrives (render() sees star_t newer than pu-star-seen-<user> and under 10 min old) a celebration plays - big star pops with sparkles and '+1 Star!', flies to the badge, badge pulses and the count goes up; several at once play one after another; chime if sound is on; reduced-motion gets a toast. Admin: Settings > Users shows each user's accumulated stars as a gold tag.
 - **v1.8.55** Removed the green 'live' text at the far right of the top bar (#conn is hidden; the App chip says the same thing). When the live stream drops the App chip is refreshed immediately so it turns red without waiting for its 15 s poll.

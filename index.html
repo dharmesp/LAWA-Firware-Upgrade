@@ -741,13 +741,12 @@ clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventLis
 el('add').onclick=async()=>{el('addmsg').textContent='';const pm=parseMac(el('mac').value);if(!pm.mac){macShow(pm,true);el('mac').focus();return}const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
  try{await addOne(pm.mac,el('model').value,'',false);toast('Phone added to CUCM','ok');macShow({empty:1});el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
-/* MAC field: strict format check while typing (A-F / 0-9 only, 12 digits, SEP prefix allowed), tidy format on leaving the field */
+/* MAC field: any layout is accepted (. : - _ / , ; space, mixed, any grouping, SEP prefix); only digits 0-9 / A-F and exactly 12 of them, tidy format on leaving the field */
 function parseMac(v){let s=String(v||'').trim().toUpperCase();if(!s)return{empty:1};if(s.startsWith('SEP'))s=s.slice(3);
- if(/[^0-9A-F.:\- ]/.test(s))return{err:'A MAC address only has the digits 0-9 and the letters A-F',bad:1};
- const h=s.replace(/[.:\- ]/g,'');
+ const h=s.replace(/[.:\-_\/,;\s]/g,'');
+ if(/[^0-9A-F]/.test(h))return{err:'A MAC address only has the digits 0-9 and the letters A-F',bad:1};
  if(h.length<12)return{err:'A MAC address has 12 hex digits - you have '+h.length,short:1};
  if(h.length>12)return{err:'Too long - a MAC address has exactly 12 hex digits (you have '+h.length+')',bad:1};
- if(!/^(?:[0-9A-F]{12}|[0-9A-F]{4}\.[0-9A-F]{4}\.[0-9A-F]{4}|[0-9A-F]{2}([:\- ])(?:[0-9A-F]{2}\1){4}[0-9A-F]{2})$/.test(s))return{err:'Use AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or just 12 digits',bad:1};
  if(h=='000000000000'||h=='FFFFFFFFFFFF')return{err:'That is not a real phone MAC address',bad:1};
  if(parseInt(h.slice(0,2),16)&1)return{err:'That is a group (multicast) address, not a phone MAC address',bad:1};
  return{mac:h,pretty:h.slice(0,4)+'.'+h.slice(4,8)+'.'+h.slice(8)}}
