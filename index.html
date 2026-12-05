@@ -576,8 +576,8 @@ function crStorm(host){const W=innerWidth,H=innerHeight,T=crRnd(36,44)*1000,P=f=
  const t0=Date.now();setTimeout(bolt,P(.2));let stopRain=null;const rt=setTimeout(()=>{if(on)stopRain=snd.rain(T*.34)},P(.5));
  layer._cleanup=()=>{on=false;clearTimeout(rt);if(stopRain)stopRain();rate(1)};
  return {d:layer,a:layer.animate([{opacity:1},{opacity:1}],{duration:T})}}
-function crNext(ms){clearTimeout(crTimer);crTimer=setTimeout(()=>{const h=crHost();if(!h||crBusy){crNext(3000);return}
- const t=['boat','ship','dolphins','whale','surfers'].filter(x=>x!=crLast);crLast=(crLast!='storm'&&Math.random()<.16)?'storm':t[Math.floor(Math.random()*t.length)];crBusy=true;try{crRun(h,crLast)}catch(e){crBusy=false;crNext(8000)}},ms)}
+let crSince=0;function crNext(ms){clearTimeout(crTimer);crTimer=setTimeout(()=>{const h=crHost();if(!h||crBusy){crNext(3000);return}
+ const t=['boat','ship','dolphins','whale','surfers'].filter(x=>x!=crLast);crSince++;const storm=crSince>=4||(crSince>=2&&Math.random()<.35);if(storm)crSince=0;crLast=storm?'storm':t[Math.floor(Math.random()*t.length)];crBusy=true;try{crRun(h,crLast)}catch(e){crBusy=false;crNext(8000)}},ms)}
 crNext(5000);sndLabel();
 /* end ocean life */
 let users=[],me=null,started=false;
