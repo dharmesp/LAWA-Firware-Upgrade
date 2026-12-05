@@ -853,8 +853,8 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
  try{await api('/api/update/apply',{method:'POST'})}catch(e){dialog('Update failed','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['Close',closeDlg]]);return}
  dialog('Restarting','<span class="spin"></span>Update installed. Restarting the app...',[]);
  setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
-async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent=' · v'+r.current+(r.update_available?' •':'');el('ver').classList.toggle('avail',!!r.update_available);el('ver').title='Version '+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').className='p';checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
+async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent=' · v'+r.current+(r.update_available?' •':'');el('ver').classList.toggle('avail',!!r.update_available);el('ver').title='Version '+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').classList.add('p');checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut'};
- if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)tab('s')}}
+ tab('d');if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)toast('CUCM is not set up yet - open Settings to enter the CUCM address and login','bad')}}
 boot();
 </script><div id="toasts"></div></body></html>
