@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.34)
+## Current state (v1.8.35)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.35** Ocean storm: roughly one visit in six (never twice in a row) is a 36-44 s storm instead of a passer-by - dark clouds slide in from both sides, the sky darkens, two layers of slanted rain fall, lightning bolts with screen flashes strike at random 2.5-6.5 s intervals, and the sea goes wild (the three wave layers play 2-3.4x faster and swell 1.3-1.9x taller), then everything clears and the waves calm down (crStorm; cleaned up by d._cleanup). Also removed the bright foam line along the crest of the two front wave layers (stroke removed from the wave tiles).
 - **v1.8.34** Ocean life (Ocean background only): a sailboat, a big cruise ship, a pod of leaping dolphins, a whale (with spouts) or a group of surfers appears one at a time, rises from below the bottom edge of the screen, sails/swims across and leaves by the left or right edge; after a 4-14 s pause the next one (never the same kind twice in a row) comes. Drawn as inline SVG, moved with the Web Animations API from the 'ocean life' block in index.html (u.crit layer on top of the waves); only runs while the Ocean is the chosen background, the tab is visible and reduced-motion is off; works on the sign-in page and behind the app.
 - **v1.8.33** Removed the 'Auto-upgrade' checkbox and label from the add-phone row: a phone is just added, and the user decides afterwards (per-phone Automate button, or Stage 1 / Stage 2 by hand). The server still accepts auto on POST /api/phones but the page never sends it.
 - **v1.8.32** Stay signed in for 24 hours: a session now lasts a fixed 24 h from login (auth.SESSION_TTL; the cookie matches), no idle timeout, activity does not extend it; the next day the sign-in page asks again. Sessions are stored in sessions.json as sha256(token) (never the token) so restarts and updates no longer sign everyone out; file is gitignored and in the updater KEEP list; expired ones are pruned at login and load. Password saving: the sign-in form has proper username/current-password fields, and after a successful sign-in the page hands the login to the browser's password manager (Credential Management API, PasswordCredential.store); on the sign-in page a saved login is used silently (credentials.get mediation 'silent') and signs in by itself; Sign out calls preventSilentAccess so it does not instantly sign back in. Note: browsers may refuse to offer saving on an HTTPS page whose certificate they do not trust - run trust-cert.bat (or use a company certificate).
