@@ -1388,6 +1388,18 @@ def audit_list(request: Request, limit: int = 500):
     return audit.read(limit, _audit_who(request))
 
 
+@app.get("/api/audit/lifecycle")
+def audit_lifecycle(request: Request):
+    return audit.lifecycle(_audit_who(request))
+
+
+@app.get("/api/audit/lifecycle/export")
+def audit_lifecycle_export(request: Request):
+    from fastapi.responses import Response
+    return Response(audit.lifecycle_csv(_audit_who(request)), media_type="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=phone-lifecycle.csv"})
+
+
 @app.get("/api/audit/export")
 def audit_export(request: Request):
     from fastapi.responses import Response

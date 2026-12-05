@@ -89,3 +89,100 @@ def to_csv(limit=MAX_LINES, who=None):
     for r in read(limit, who):
         w.writerow([stamp(r["t"]), r.get("mac", ""), r.get("model", ""), r["ev"], r["text"], r.get("user", "")])
     return buf.getvalue()
+
+
+def lifecycle(who=None):
+    """One row per phone life (added -> stages -> completed -> removed), built from the existing audit entries.
+    Newest first. A phone added again after it was deleted gets a new row."""
+    recs = [r for r in reversed(read(MAX_LINES, who)) if r.get("mac")]          # oldest first
+    cur, rows = {}, []
+
+    def new(r, added):
+        row = dict(mac=r["mac"], model=r.get("model", ""), owner=r.get("owner", ""), first=r["t"],
+                   added=r["t"] if added else None, added_by=r.get("user", "") if added else "",
+                   source="", registered=None, s1=None, s2=None, completed=None, removed=None,
+                   cancelled=None, error=None)
+        rows.append(row)
+        cur[r["mac"]] = row
+        return row
+
+    for r in recs:
+        ev, mac = r["ev"], r["mac"]
+        if ev in ("added", "adopted"):
+            row = new(r, True)
+            row["source"] = "existing" if ev == "adopted" else "new"
+            continue
+        row = cur.get(mac) or new(r, False)
+        if r.get("model") and not row["model"]:
+            row["model"] = r["model"]
+        if r.get("owner"):
+            row["owner"] = r["owner"]
+        t, by, text = r["t"], r.get("user", ""), r.get("text", "")
+        if ev == "registered" and not row["registered"]:
+            row["registered"] = t
+        elif ev in ("s1_start", "s2_start"):
+            k = "s1" if ev == "s1_start" else "s2"
+            row[k] = dict(r="running", t=t, start=t, by=by, text=text)
+        elif ev in ("s1_skip", "s1_done", "s2_done"):
+            k = "s1" if ev.startswith("s1") else "s2"
+            skipped = ev == "s1_skip" or text.startswith("Stage 2 skipped")
+            old = row[k] or {}
+            row[k] = dict(r="skipped" if skipped else "done", t=t, start=None if skipped else old.get("start"), by=by, text=text)
+        elif ev == "completed":
+            row["completed"] = dict(t=t, text=text)
+        elif ev == "cancelled":
+            row["cancelled"] = dict(t=t, by=by)
+        elif ev in ("deleted", "dismissed"):
+            row["removed"] = dict(kind=ev, t=t, by=by, text=text)
+            cur.pop(mac, None)
+        elif ev == "error":
+            row["error"] = dict(t=t, text=text)
+    for row in rows:
+        if row["removed"] and row["removed"]["kind"] == "deleted":
+            row["status"] = "removed"
+        elif row["removed"]:
+            row["status"] = "left"
+        elif row["cancelled"]:
+            row["status"] = "cancelled"
+        elif row["completed"]:
+            row["status"] = "completed"
+        elif row["error"]:
+            row["status"] = "error"
+        else:
+            row["status"] = "running"
+    rows.sort(key=lambda x: x["added"] or x["first"], reverse=True)
+    return rows
+
+
+def _mins(t, t0):
+    if not t or not t0:
+        return ""
+    return str(max(0, round((t - t0) / 60)))
+
+
+STATUS_TXT = dict(removed="Removed from CUCM", left="Left in CUCM (removed from list)", cancelled="Cancelled",
+                  completed="Completed - still in CUCM", error="Error", running="In progress")
+
+
+def lifecycle_csv(who=None):
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["Phone (MAC)", "Model", "Owner", "Added", "Added by", "Added as", "Registered",
+                "Stage 1", "Stage 1 time", "Stage 1 minutes after added", "Stage 2", "Stage 2 time", "Stage 2 minutes after added",
+                "Completed", "Completed minutes after added", "Removed from CUCM", "Removed by", "Removed minutes after added",
+                "Status"])
+    for r in lifecycle(who):
+        t0 = r["added"] or r["first"]
+        def st(s, skip):
+            if not s:
+                return ["", "", ""]
+            return [("Completed" if s["r"] == "done" else skip if s["r"] == "skipped" else "In progress"), stamp(s["t"]), _mins(s["t"], t0)]
+        rm = r["removed"]
+        w.writerow([r["mac"], r["model"], r["owner"], stamp(r["added"]) if r["added"] else "before this log", r["added_by"],
+                    {"new": "New in CUCM", "existing": "Already in CUCM"}.get(r["source"], ""),
+                    stamp(r["registered"]) if r["registered"] else ""]
+                   + st(r["s1"], "Not needed") + st(r["s2"], "Already latest")
+                   + [stamp(r["completed"]["t"]) if r["completed"] else "", _mins(r["completed"]["t"], t0) if r["completed"] else "",
+                      (stamp(rm["t"]) if rm else ""), (rm["by"] if rm else ""), (_mins(rm["t"], t0) if rm else ""),
+                      STATUS_TXT[r["status"]]])
+    return buf.getvalue()

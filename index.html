@@ -145,6 +145,8 @@ body.locked{padding-top:0}body.locked>header,body.locked>main,body.locked>.wm{di
 .autot{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.5px;color:#fff;background:linear-gradient(90deg,#7c3aed,#2563eb);padding:1px 7px;border-radius:99px;margin-right:4px}
 .btns{display:flex;flex-direction:column;gap:5px}.btns button{width:100%;white-space:normal;line-height:1.2;padding:5px 6px}.btns button.dng{color:var(--bad);border-color:var(--bad);background:transparent}.btns button.dng:hover{background:rgba(220,38,38,.1)}
 
+.subtabs{display:flex;gap:6px;margin:0 0 10px}.subtabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.lc td{line-height:1.35}.lc td small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}.lc td .b{white-space:nowrap}.lc td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .aud th,.aud td{padding:7px 10px;text-align:left;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.aud tbody td{border-bottom:1px solid var(--bd2)}
 .aud td.tm{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}.aud td.dayrow{background:var(--soft);font-weight:700;font-size:11.5px;color:var(--mut);letter-spacing:.4px}
 .btnlink{display:inline-block;padding:4px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx);text-decoration:none;font-size:12.5px}.btnlink:hover{background:var(--soft)}
@@ -317,6 +319,8 @@ body.locked #appbg{display:none}
 <nav id="rail" aria-label="Main menu" onclick="document.documentElement.classList.remove('railopen')"><a id="tab-d" class="on" onclick="tab('d')" title="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>Dashboard</span></a><a id="tab-a" onclick="tab('a')" title="Audit log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>Audit log</span></a><a id="tab-h" onclick="tab('h')" title="Help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg><span>Help</span></a><a id="tab-s" onclick="tab('s')" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></a><div class="sub" id="subs"><a class="on" data-k="" onclick="sec('')">All settings</a><a class="" data-k="cucm" onclick="sec('cucm')">CUCM connection</a><a class="" data-k="ssh" onclick="sec('ssh')">CUCM SSH login</a><a class="" data-k="defaults" onclick="sec('defaults')">Phone defaults</a><a class="" data-k="firmware" onclick="sec('firmware')">Firmware</a><a class="" data-k="network" onclick="sec('network')">Network access</a><a class="" data-k="users" onclick="sec('users')">Users</a></div><div class="bot"><div class="clk" title="Date and time on this computer"><span id="clk_d"></span><span class="cs"> , </span><span id="clk_t"></span></div><div class="ur"><div id="who"></div><a onclick="changePw()" title="Change password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"/></svg></a><a onclick="logout()" title="Sign out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg></a><button type="button" class="pin" id="pinbtn" onclick="event.stopPropagation();togglePin()" title="Pin menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5M9 3h6l-1 6 3 3v2H7v-2l3-3z"/></svg></button></div></div></nav>
 <main>
 <section id="a" class="hid">
+ <div class="subtabs"><button type="button" id="at-ev" class="on" onclick="auditTab('ev')">Events</button><button type="button" id="at-lc" onclick="auditTab('lc')">Phone lifecycle</button></div>
+ <div id="a-ev">
  <div class="card" style="padding:10px 12px"><div class="bar">
   <input id="aq" placeholder="Search phone, IP, firmware, user..." size="34" oninput="aPage=0;renderAudit()" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
   <select id="ag" onchange="aPage=0;renderAudit()"><option value="">All events</option><option value="add">Phone added</option><option value="reg">Registered / IP</option><option value="s1">Stage 1</option><option value="s2">Stage 2</option><option value="done">Completed</option><option value="del">Deleted / cancelled</option><option value="err">Errors</option><option value="auto">Automation</option><option value="usr">Sign-ins and users</option></select>
@@ -328,6 +332,20 @@ body.locked #appbg{display:none}
   <thead><tr><th>Date / time</th><th>Phone</th><th>Event</th><th>Details</th><th>By</th></tr></thead><tbody id="arows"></tbody></table></div>
  <div class="pager" id="apager2"></div>
  <div class="mut" style="margin:8px 4px">Times are shown in this computer's local time. Only the last 7 days are kept; older entries are purged automatically.</div>
+</div>
+ <div id="a-lc" class="hid">
+  <div class="card" style="padding:10px 12px"><div class="bar">
+   <input id="lq" placeholder="Search MAC, model, user..." size="30" oninput="lPage=0;renderLife()" autocomplete="off" data-lpignore="true" data-1p-ignore data-form-type="other">
+   <select id="lst" onchange="lPage=0;renderLife()"><option value="">All phones</option><option value="running">In progress</option><option value="completed">Completed, still in CUCM</option><option value="removed">Removed from CUCM</option><option value="left">Left in CUCM</option><option value="cancelled">Cancelled</option><option value="error">Errors</option></select>
+   <select id="lpg" onchange="lPage=0;renderLife()" title="Rows per page"><option value="25">25 per page</option><option value="50" selected>50 per page</option><option value="100">100 per page</option></select>
+   <button onclick="loadLife()">Refresh</button><a class="btnlink" href="/api/audit/lifecycle/export">Export CSV</a><span id="lcount" class="mut"></span>
+  </div></div>
+  <div class="pager" id="lpager"></div>
+  <div class="tw"><table class="aud lc"><colgroup><col style="width:150px"><col style="width:165px"><col style="width:165px"><col style="width:165px"><col style="width:150px"><col style="width:170px"><col style="width:90px"><col style="width:130px"></colgroup>
+   <thead><tr><th>Phone</th><th>Added</th><th>Stage 1 (CUCM firmware)</th><th>Stage 2 (MPP firmware)</th><th>Completed</th><th>Removed from CUCM</th><th>Total time</th><th>Status</th></tr></thead><tbody id="lrows"></tbody></table></div>
+  <div class="pager" id="lpager2"></div>
+  <div class="mut" style="margin:8px 4px">One line per phone, from the moment it was added to the moment it was removed. <b>+N min</b> is the time since the phone was added; <b>took</b> is how long that stage itself ran. Built from the same entries as the Events tab, so only the last 7 days are available.</div>
+ </div>
 </section>
 <section id="h" class="hid">
  <div class="bar" style="margin-bottom:8px"><a class="btnlink" href="/api/help" target="_blank">Open in a new tab</a><span class="mut">Quick-start guide for the team - how the upgrade flow works, step by step</span></div>
@@ -473,7 +491,36 @@ function renderAudit(){const q=el('aq').value.trim().toLowerCase(),g=el('ag').va
  el('arows').innerHTML=h||'<tr><td colspan="5" class="mut" style="padding:18px;text-align:center">No events yet</td></tr>';el('acount').textContent=n+(n==auditRows.length?'':' of '+auditRows.length)+' events (last 7 days)';
  const pg=n?'<button onclick="aPage=0;renderAudit()"'+(aPage?'':' disabled')+'>&laquo;</button><button onclick="auditGo(-1)"'+(aPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(aPage+1)+' / '+pages+'</span><button onclick="auditGo(1)"'+(aPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="aPage='+(pages-1)+';renderAudit()"'+(aPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
  el('apager').innerHTML=pg;el('apager2').innerHTML=pg}
-setInterval(()=>{if(!el('a').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
+setInterval(()=>{if(!el('a').classList.contains('hid')&&!el('a-ev').classList.contains('hid')&&document.activeElement!==el('aq'))loadAudit()},10000);
+/* Phone lifecycle tab: one line per phone from added to removed (built by /api/audit/lifecycle from the audit entries) */
+let lifeRows=[],lPage=0;
+function auditTab(t){for(const x of['ev','lc']){el('a-'+x).classList.toggle('hid',x!=t);el('at-'+x).classList.toggle('on',x==t)}if(t=='lc')loadLife();else loadAudit()}
+async function loadLife(){try{lifeRows=await api('/api/audit/lifecycle')}catch(e){toast(e.message,'bad');return}renderLife()}
+function fmtMin(s){s=Math.max(0,s);if(s<60)return'<1 min';const m=Math.round(s/60);return m<60?m+' min':Math.floor(m/60)+' h '+String(m%60).padStart(2,'0')+' min'}
+function lcT(t){return fmtT(t).replace(' : ',' ')}
+function lcStage(s,t0,skipTxt){if(!s)return'<span class="mut">-</span>';
+ const tm=lcT(s.t)+' &middot; +'+fmtMin(s.t-t0)+(s.r=='done'&&s.start?' &middot; took '+fmtMin(s.t-s.start):'');
+ const lab=s.r=='done'?['Completed','ok']:s.r=='skipped'?[skipTxt,'']:['In progress','pri'];
+ return'<span class="b '+lab[1]+'" title="'+esc(s.text||'')+'">'+lab[0]+'</span><small>'+(s.r=='running'?'started '+lcT(s.t):tm)+'</small>'}
+const LST={running:['In progress','pri'],completed:['Completed - still in CUCM','ok'],removed:['Removed from CUCM','warn'],left:['Left in CUCM','warn'],cancelled:['Cancelled','warn'],error:['Error','bad']};
+function renderLife(){const q=el('lq').value.trim().toLowerCase(),g=el('lst').value,admin=me&&me.role=='admin';
+ const rows=lifeRows.filter(r=>(!g||r.status==g)&&(!q||(r.mac+' '+r.model+' '+(r.owner||'')+' '+(r.added_by||'')+' '+(r.removed?r.removed.by:'')).toLowerCase().includes(q)));
+ const per=+el('lpg').value,pages=Math.max(1,Math.ceil(rows.length/per));if(lPage>=pages)lPage=pages-1;const n=rows.length,from=lPage*per,now=Date.now()/1000;let h='';
+ for(const r of rows.slice(from,from+per)){const t0=r.added||r.first,rm=r.removed;
+  const addC=r.added?'<span class="b '+(r.source=='existing'?'':'pri')+'">'+(r.source=='existing'?'Already in CUCM':'New in CUCM')+'</span><small>'+lcT(r.added)+' &middot; '+esc(r.added_by||'')+'</small>':'<span class="b">Before this log</span><small>first seen '+lcT(r.first)+'</small>';
+  const comC=r.completed?'<span class="b ok" title="'+esc(r.completed.text)+'">Completed</span><small>'+lcT(r.completed.t)+' &middot; +'+fmtMin(r.completed.t-t0)+'</small>':(r.error&&!rm?'<span class="b bad" title="'+esc(r.error.text)+'">Error</span><small>'+lcT(r.error.t)+'</small>':'<span class="mut">-</span>');
+  let remC;if(rm){const who=/outside this app/.test(rm.text)?'outside the app':(!rm.by||rm.by=='system'?'automatic':esc(rm.by));
+   remC=rm.kind=='deleted'?'<span class="b warn" title="'+esc(rm.text)+'">Removed</span><small>'+lcT(rm.t)+' &middot; by '+who+' &middot; +'+fmtMin(rm.t-t0)+'</small>':'<span class="b" title="'+esc(rm.text)+'">Left in CUCM</span><small>'+lcT(rm.t)+' &middot; by '+who+'</small>'}
+  else if(r.cancelled)remC='<span class="b warn">Cancelled</span><small>'+lcT(r.cancelled.t)+' &middot; by '+esc(r.cancelled.by||'')+'</small>';
+  else remC=r.completed?'<span class="mut">still in CUCM</span>':'<span class="mut">-</span>';
+  const end=rm?rm.t:r.completed?r.completed.t:r.cancelled?r.cancelled.t:null,tot=end?fmtMin(end-t0):(r.status=='running'?'<span class="mut">so far </span>'+fmtMin(now-t0):'-');
+  const st=LST[r.status];
+  h+='<tr><td><b>'+esc(r.mac)+'</b><small>'+esc(r.model||'')+(admin&&r.owner?' &middot; '+esc(r.owner):'')+'</small></td><td>'+addC+'</td><td>'+lcStage(r.s1,t0,'Not needed')+'</td><td>'+lcStage(r.s2,t0,'Already latest')+'</td><td>'+comC+'</td><td>'+remC+'</td><td class="num">'+tot+'</td><td><span class="b '+st[1]+'">'+st[0]+'</span></td></tr>'}
+ el('lrows').innerHTML=h||'<tr><td colspan="8" class="mut" style="padding:18px;text-align:center">No phones yet</td></tr>';el('lcount').textContent=n+(n==lifeRows.length?'':' of '+lifeRows.length)+' phones (last 7 days)';
+ const pg=n?'<button onclick="lPage=0;renderLife()"'+(lPage?'':' disabled')+'>&laquo;</button><button onclick="lPage--;renderLife()"'+(lPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(lPage+1)+' / '+pages+'</span><button onclick="lPage++;renderLife()"'+(lPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="lPage='+(pages-1)+';renderLife()"'+(lPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
+ el('lpager').innerHTML=pg;el('lpager2').innerHTML=pg}
+setInterval(()=>{if(!el('a').classList.contains('hid')&&!el('a-lc').classList.contains('hid')&&document.activeElement!==el('lq'))loadLife()},10000);
+
 function tickClock(){const p=fmtT(Date.now()/1000).split(' : ');p[0]=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]+', '+p[0];if(el('clk_d').textContent!==p[0])el('clk_d').textContent=p[0];if(el('clk_t').textContent!==p[1])el('clk_t').textContent=p[1]}
 tickClock();setInterval(tickClock,1000);
 /* background: the user's saved choice (default: ocean waves); it never changes by itself */
