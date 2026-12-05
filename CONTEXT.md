@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.28)
+## Current state (v1.8.31)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,9 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.31** Sign-in page never shows scrollbars: #login and its grid are overflow:hidden and the panel is exactly viewport height; on narrow+short windows the heading block is hidden and paddings shrink so the form still fits.
+- **v1.8.30** Sign-in page: removed the description line and the four feature chips under the heading; only the logo and 'Phone Firmware Upgrade' remain on the left.
+- **v1.8.29** Background is now the user's choice and never changes by itself: default Ocean waves on the sign-in page and in the app. A 'Background' button next to Light/Dark opens a picker with live thumbnails (Ocean waves, Deep blue, Aurora, Sunset, Network, Night dots); the choice is saved per browser (localStorage pu-bg) and used on the sign-in page too. Automatic rotation removed. The slow wave motion now also runs behind the app (it was paused there in v1.8.27); off-screen scenes stay paused and prefers-reduced-motion still stops everything.
 - **v1.8.28** Removed the 'Share this app with your team' box (URL + Copy) from the sign-in panel, with its script. The address is still shown to admins under Settings > Network access, and /api/auth/info remains available.
 - **v1.8.27** Sign-in page redesign: split layout - the scene fills the left, the form sits in a full-height frosted panel on the right (slides in; stacks under the heading below 860px; credit line bottom-left). Every background now moves slowly (30-90 s loops, transform/opacity only): the Ocean (scene 4, the user's favourite) is three seamless wave layers sliding at different speeds with foam lines, a gentle bob and a drifting shimmer, and it is the scene the sign-in page always opens on (then rotates every 40 s); network = two parallax node layers that drift and twinkle; blue/aurora/sunset = drifting colour clouds; dots = slowly drifting grid with a breathing glow. Off-screen scenes are paused; inside the app (#appbg) all motion is paused (still image) to save CPU; prefers-reduced-motion turns it all off. Left menu default: pinned for admins, collapsed (unpinned) for regular users; once someone clicks the pin their own choice (pu-pin) wins. Decided by role in applyMe, so there is no flash.
 - **v1.8.26** The owner tag now sits above the MAC address line in the Phone cell (admins only).
