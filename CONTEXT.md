@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.42)
+## Current state (v1.8.43)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.43** Check for updates is now a refresh-arrows icon button in the top bar (tooltip Check for updates; the icon turns while checking) instead of text.
 - **v1.8.42** Sound switch is now a speaker icon (waves = on, speaker with a cross = off) in the top bar and on the sign-in page, instead of the words Sound On/Off; click toggles and the choice is remembered.
 - **v1.8.41** Rain even lighter: rain sound ~40% of v1.8.39 level, streaks about half as visible again (a fine drizzle).
 - **v1.8.40** Dolphins always enter from the left and swim to the right (the drawing faces right, so they never swim backwards); the other creatures still pick a side at random.
