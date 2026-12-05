@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.40)
+## Current state (v1.8.41)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.41** Rain even lighter: rain sound ~40% of v1.8.39 level, streaks about half as visible again (a fine drizzle).
 - **v1.8.40** Dolphins always enter from the left and swim to the right (the drawing faces right, so they never swim backwards); the other creatures still pick a side at random.
 - **v1.8.39** Light rain: rain sound about a third as loud (softer, slower fade-in) and the rain streaks about half as visible.
 - **v1.8.38** Ocean sounds, synthesised with Web Audio (no audio files, quiet): thunder with each lightning flash (crack + rumble) and a rain bed while it rains; ship horn blasts (long+short, twice per pass); small boat toots; dolphin chirps on every leap; whale moans and spout whoosh; surfer whoops. Only in the Ocean background, only after the first click/keypress on the page (browser autoplay rule). Sound On/Off button in the header and on the sign-in page (pu-snd, default on). Decision: all sounds are generated in code so the updater has no asset files to ship.
