@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.36)
+## Current state (v1.8.37)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.37** Fixed the spinning in the ocean scenes: the creature/storm layers used the class name sp, which is also the page's small loading-spinner (rotating ring) class, so every cloud, sky and rain layer rotated in a circle. Renamed to cr.
 - **v1.8.36** Storm reworked as a sequence, no more spinning/swelling of the sea: clouds slide in from the top left and top right and settle, then 2-3 lightning strikes (20%-48% of the storm), then rain falls (50%-82%) while the waves run faster (1.8x), then clouds leave and it clears. Removed the wave scale animation.
 - **v1.8.35** Ocean storm: roughly one visit in six (never twice in a row) is a 36-44 s storm instead of a passer-by - dark clouds slide in from both sides, the sky darkens, two layers of slanted rain fall, lightning bolts with screen flashes strike at random 2.5-6.5 s intervals, and the sea goes wild (the three wave layers play 2-3.4x faster and swell 1.3-1.9x taller), then everything clears and the waves calm down (crStorm; cleaned up by d._cleanup). Also removed the bright foam line along the crest of the two front wave layers (stroke removed from the wave tiles).
 - **v1.8.34** Ocean life (Ocean background only): a sailboat, a big cruise ship, a pod of leaping dolphins, a whale (with spouts) or a group of surfers appears one at a time, rises from below the bottom edge of the screen, sails/swims across and leaves by the left or right edge; after a 4-14 s pause the next one (never the same kind twice in a row) comes. Drawn as inline SVG, moved with the Web Animations API from the 'ocean life' block in index.html (u.crit layer on top of the waves); only runs while the Ocean is the chosen background, the tab is visible and reduced-motion is off; works on the sign-in page and behind the app.
