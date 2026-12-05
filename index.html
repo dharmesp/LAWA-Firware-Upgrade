@@ -334,7 +334,7 @@ body.locked #appbg{display:none}
   <div class="bar">
    <input id="mac" name="phone-mac-entry" placeholder="MAC  AABB.CCDD.EEFF" size="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <select id="model" autocomplete="off"></select>
-   <button class="p" id="add">Add phone</button><label class="chk" title="Pick the latest CUCM firmware, then the MPP firmware from Settings, and run both stages automatically (the phone is not deleted afterwards)"><input type="checkbox" id="autoadd"> Auto-upgrade</label>
+   <button class="p" id="add">Add phone</button>
    <button onclick="el('bulkbox').classList.toggle('hid')">Bulk paste</button>
    <span id="addmsg" class="err"></span>
   </div>
@@ -497,7 +497,9 @@ async function userRole(i,r){try{users=await api('/api/users/'+encodeURIComponen
 function userPw(i){const n=users[i].username;dialog('Set temporary password for '+n,'<input id="np" class="secret" placeholder="Temporary password (min 8)" autocomplete="off" style="width:100%"><div class="mut" style="margin-top:6px">They will be asked to choose their own password at next sign-in (not applied when you reset your own).</div>',[['Cancel',closeDlg],['Set password',async()=>{try{await api('/api/users/'+encodeURIComponent(n),{method:'PUT',body:JSON.stringify({password:el('np').value})});closeDlg();toast('Password updated','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('np').focus(),30)}
 function userDel(i){const n=users[i].username;dialog('Delete user','Delete <b>'+esc(n)+'</b>? They will be signed out immediately.',[['Cancel',closeDlg],['Delete',async()=>{closeDlg();try{users=await api('/api/users/'+encodeURIComponent(n),{method:'DELETE'});renderUsers();renderGlance();toast('User deleted','ok')}catch(e){toast(e.message,'bad')}},'p']])}
 function loginView(m){const ch=m=='change';el('login').classList.remove('hid');document.body.classList.add('locked');el('lgu').classList.toggle('hid',ch);el('lgp').classList.toggle('hid',ch);el('lsetup').classList.toggle('hid',!ch);el('lcancel').classList.toggle('hid',!ch);el('lmode').value=ch?'2':'';
- el('lt').textContent='Set your own password';el('ls').textContent='You signed in with a temporary password. Choose a new one to continue.';el('lt').classList.toggle('hid',!ch);el('ls').classList.toggle('hid',!ch);el('lb').textContent='Save password & continue';el('lb').classList.toggle('hid',!ch);el('lerr').textContent='';setTimeout(()=>el(ch?'lp2':'lu').focus(),60)}
+ el('lt').textContent='Set your own password';el('ls').textContent='You signed in with a temporary password. Choose a new one to continue.';el('lt').classList.toggle('hid',!ch);el('ls').classList.toggle('hid',!ch);el('lb').textContent='Save password & continue';el('lb').classList.toggle('hid',!ch);el('lerr').textContent='';setTimeout(()=>el(ch?'lp2':'lu').focus(),60);if(!ch)savedLogin()}
+let _cred=0;
+async function savedLogin(){try{if(_cred||!window.PasswordCredential||!navigator.credentials)return;_cred=1;const c=await navigator.credentials.get({password:true,mediation:'silent'});if(c&&c.id&&c.password){el('lu').value=c.id;el('lp').value=c.password;doLogin()}}catch{}}
 const showLogin=()=>loginView('login'),showChange=()=>loginView('change');
 function changePw(){dialog('Change password','<div class="pwf"><label>Current password</label><input id="pw0" type="password" autocomplete="current-password"><label>New password (at least 8 characters)</label><input id="pw1" type="password" autocomplete="new-password"><label>Confirm new password</label><input id="pw2" type="password" autocomplete="new-password"></div>',
  [['Cancel',closeDlg],['Change password',async()=>{if(el('pw1').value!=el('pw2').value){toast('The two new passwords do not match','bad');return}try{await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:el('pw0').value,new:el('pw1').value})});closeDlg();toast('Password changed','ok')}catch(e){toast(e.message,'bad')}},'p']]);setTimeout(()=>el('pw0').focus(),30)}
@@ -506,13 +508,13 @@ function togglePw(){const p=el('lp'),h=p.type=='password';p.type=h?'text':'passw
 let _autoT=0,_last='';
 async function doLogin(){if(el('lb').disabled)return;const ch=el('lmode').value=='2',e=el('lerr');e.textContent='';if(!ch)_last=el('lu').value.trim()+'|'+el('lp').value;
  if(ch&&el('lp2').value!=el('lp3').value){e.textContent='The two passwords do not match';return}
- el('lb').disabled=true;try{
+ const cu=el('lu').value.trim(),cp=el('lp').value;el('lb').disabled=true;try{
   if(ch){await api('/api/auth/password',{method:'POST',body:JSON.stringify({current:'',new:el('lp2').value})});location.reload();return}
-  await api('/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});if(started)location.reload();else{el('lp').value='';await boot()}}
+  await api('/api/auth/login',{method:'POST',body:JSON.stringify({username:el('lu').value.trim(),password:el('lp').value})});try{if(window.PasswordCredential&&navigator.credentials)await navigator.credentials.store(new PasswordCredential({id:cu,password:cp,name:cu}))}catch{}if(started)location.reload();else{el('lp').value='';await boot()}}
  catch(x){e.textContent=x.message;const c=el('lcard');c.classList.remove('shake');void c.offsetWidth;c.classList.add('shake')}finally{el('lb').disabled=false}}
 /* No Sign in button: once a username and a plausible password (8+ characters, the minimum) have been typed and the typing pauses, try to sign in. A wrong password just stays on this page. */
 function autoLogin(){clearTimeout(_autoT);if(el('lmode').value=='2')return;_autoT=setTimeout(()=>{const u=el('lu').value.trim(),p=el('lp').value;if(!u||p.length<8||el('lb').disabled||u+'|'+p==_last)return;doLogin()},800)}
-async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}location.reload()}
+async function logout(){try{await api('/api/auth/logout',{method:'POST'})}catch{}try{if(navigator.credentials&&navigator.credentials.preventSilentAccess)await navigator.credentials.preventSilentAccess()}catch{}location.reload()}
 function applyMe(){const a=me.role=='admin';if(localStorage.getItem('pu-pin')===null){document.documentElement.classList.toggle('railpin',a);el('pinbtn').title=a?'Unpin menu':'Pin menu'}el('who').innerHTML='<span class="av">'+esc(me.username.slice(0,2).toUpperCase())+'</span>';el('who').title='Signed in as '+me.username+' ('+me.role+')';
  el('tab-s').classList.toggle('hid',!a);el('upd').classList.toggle('hid',!a)}
 async function boot(){const r=await (await fetch('/api/auth/me')).json();if(!r.user){showLogin();return}me=r.user;if(me.must_change){showChange();return}el('login').classList.add('hid');document.body.classList.remove('locked');applyMe();if(!started){started=true;startApp()}}
@@ -523,7 +525,7 @@ setThemeLabel();
 function clearMac(){el('mac').value=''}
 clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
 el('add').onclick=async()=>{el('addmsg').textContent='';const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
- try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked);toast('Phone added to CUCM'+(el('autoadd').checked?' - automation on':''),'ok');el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
+ try{await addOne(el('mac').value,el('model').value,'',false);toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
@@ -631,7 +633,7 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  else if(!['cancelled','error','done','gone'].includes(st))h2=p.auto?'<span class=autot>AUTO</span> <span class=lock>runs after Stage 1</span>':'<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
 function existsInCucm(mm){dialog('Phone already exists in CUCM','<b>SEP'+esc(mm)+'</b> is already configured in CUCM (someone added it).<div class="mut" style="margin-top:8px">The app can still manage it for the upgrade. Its CUCM configuration is <b>not changed</b> - the app only sets the firmware load and resets the phone. It is <b>never deleted automatically</b>.</div>',
-  [['Cancel',closeDlg],['Add to list and manage',async()=>{closeDlg();try{await addOne(el('mac').value,el('model').value,'',el('autoadd').checked,true);toast('Existing CUCM phone added to the list','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}},'p']])}
+  [['Cancel',closeDlg],['Add to list and manage',async()=>{closeDlg();try{await addOne(el('mac').value,el('model').value,'',false,true);toast('Existing CUCM phone added to the list','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}},'p']])}
 /* Every user works on their own list; admins see all phones with an owner tag and can filter or reassign. */
 function ownMatch(p){const f=el('ownf').value;if(!f||!me||me.role!='admin')return true;const b=(p.by||'').toLowerCase();return f=='@me'?b==me.username.toLowerCase():f=='@none'?!b:b==f.toLowerCase()}
 function ownUI(tr,p){const o=tr.querySelector('.own'),adm=!!me&&me.role=='admin';o.classList.toggle('hid',!adm);if(adm){const n=p.by||'';o.classList.toggle('none',!n);o.innerHTML='<span class="a">'+(n?esc(n.slice(0,2).toUpperCase()):'?')+'</span>'+(n?esc(n):'Unassigned')}tr.classList.toggle('hid',!ownMatch(p))}

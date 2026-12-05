@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.31)
+## Current state (v1.8.33)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,8 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.33** Removed the 'Auto-upgrade' checkbox and label from the add-phone row: a phone is just added, and the user decides afterwards (per-phone Automate button, or Stage 1 / Stage 2 by hand). The server still accepts auto on POST /api/phones but the page never sends it.
+- **v1.8.32** Stay signed in for 24 hours: a session now lasts a fixed 24 h from login (auth.SESSION_TTL; the cookie matches), no idle timeout, activity does not extend it; the next day the sign-in page asks again. Sessions are stored in sessions.json as sha256(token) (never the token) so restarts and updates no longer sign everyone out; file is gitignored and in the updater KEEP list; expired ones are pruned at login and load. Password saving: the sign-in form has proper username/current-password fields, and after a successful sign-in the page hands the login to the browser's password manager (Credential Management API, PasswordCredential.store); on the sign-in page a saved login is used silently (credentials.get mediation 'silent') and signs in by itself; Sign out calls preventSilentAccess so it does not instantly sign back in. Note: browsers may refuse to offer saving on an HTTPS page whose certificate they do not trust - run trust-cert.bat (or use a company certificate).
 - **v1.8.31** Sign-in page never shows scrollbars: #login and its grid are overflow:hidden and the panel is exactly viewport height; on narrow+short windows the heading block is hidden and paddings shrink so the form still fits.
 - **v1.8.30** Sign-in page: removed the description line and the four feature chips under the heading; only the logo and 'Phone Firmware Upgrade' remain on the left.
 - **v1.8.29** Background is now the user's choice and never changes by itself: default Ocean waves on the sign-in page and in the app. A 'Background' button next to Light/Dark opens a picker with live thumbnails (Ocean waves, Deep blue, Aurora, Sunset, Network, Night dots); the choice is saved per browser (localStorage pu-bg) and used on the sign-in page too. Automatic rotation removed. The slow wave motion now also runs behind the app (it was paused there in v1.8.27); off-screen scenes stay paused and prefers-reduced-motion still stops everything.

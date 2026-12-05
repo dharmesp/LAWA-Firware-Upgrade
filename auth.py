@@ -14,20 +14,42 @@ from pathlib import Path
 
 USERS_F = Path(__file__).parent / "users.json"
 ITER = 200_000
-SESSION_TTL = 12 * 3600
+SESSION_TTL = 24 * 3600          # a sign-in lasts 24 hours from the moment of login, then the user signs in again
+SESS_F = Path(__file__).parent / "sessions.json"   # survives restarts and updates (only hashes of the tokens are stored)
+_slock = threading.Lock()
 ROLES = ("admin", "user")
 _lock = threading.Lock()
 users = {}
-sessions = {}      # token -> {user, exp}
+sessions = {}      # sha256(token) -> {user, exp}
 fails = {}         # username -> (count, first_time, locked_until)
 
 
 def load():
-    global users
+    global users, sessions
     try:
         users = json.loads(USERS_F.read_text(encoding="utf-8"))
     except Exception:
         users = {}
+    try:
+        now = time.time()
+        raw = json.loads(SESS_F.read_text(encoding="utf-8"))
+        sessions = {k: v for k, v in raw.items() if v.get("exp", 0) > now and v.get("user") in users}
+    except Exception:
+        sessions = {}
+
+
+def _sk(tok):
+    return hashlib.sha256((tok or "").encode("utf-8")).hexdigest()
+
+
+def _save_sessions():
+    try:
+        with _slock:
+            tmp = SESS_F.with_suffix(".tmp")
+            tmp.write_text(json.dumps(sessions), encoding="utf-8")
+            tmp.replace(SESS_F)
+    except Exception as e:
+        print("could not save sessions:", e)
 
 
 def _save():
@@ -156,25 +178,32 @@ def login(name, password):
         raise ValueError("Invalid username or password")
     fails.pop(name.lower(), None)
     tok = secrets.token_urlsafe(32)
-    sessions[tok] = dict(user=real, exp=now + SESSION_TTL)
+    for k in [k for k, v in sessions.items() if v["exp"] < now]:
+        sessions.pop(k, None)
+    sessions[_sk(tok)] = dict(user=real, exp=now + SESSION_TTL)
+    _save_sessions()
     return tok
 
 
 def session_user(tok):
-    s = sessions.get(tok or "")
+    k = _sk(tok)
+    s = sessions.get(k)
     if not s:
         return None
-    if s["exp"] < time.time() or s["user"] not in users:
-        sessions.pop(tok, None)
+    if s["exp"] < time.time() or s["user"] not in users:      # fixed 24 h from login - activity does not extend it
+        sessions.pop(k, None)
+        _save_sessions()
         return None
-    s["exp"] = time.time() + SESSION_TTL
     return dict(username=s["user"], role=users[s["user"]]["role"], must_change=bool(users[s["user"]].get("must_change")))
 
 
 def logout(tok):
-    sessions.pop(tok or "", None)
+    sessions.pop(_sk(tok), None)
+    _save_sessions()
 
 
 def drop_sessions(name, keep=None):
-    for t in [t for t, s in sessions.items() if s["user"] == name and t != keep]:
+    kk = _sk(keep) if keep else None
+    for t in [t for t, s in sessions.items() if s["user"] == name and t != kk]:
         sessions.pop(t, None)
+    _save_sessions()

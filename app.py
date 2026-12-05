@@ -169,7 +169,7 @@ def auth_login(body: dict, request: Request):
     except ValueError as e:
         audit.add("login_fail", "Failed sign-in attempt", user=str(body.get("username") or "?")[:40])
         raise HTTPException(401, str(e))
-    audit.add("login", "Signed in", user=auth.sessions.get(tok, {}).get("user") or str(body.get("username")).strip())
+    audit.add("login", "Signed in", user=auth.sessions.get(auth._sk(tok), {}).get("user") or str(body.get("username")).strip())
     r = JSONResponse({"ok": True})
     _set_cookie(r, tok, request.url.scheme == "https")
     return r

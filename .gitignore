@@ -9,3 +9,4 @@ users.json
 durations.json
 audit.jsonl
 certs/
+sessions.json
