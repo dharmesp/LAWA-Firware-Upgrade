@@ -540,8 +540,8 @@ const CR_SVG={
 };
 const crRnd=(a,b)=>a+Math.random()*(b-a);
 let crBusy=false,crLast='',crTimer=0;
-/* ocean sounds, synthesised with Web Audio (no files). Quiet, and only after the user has touched the page (browser rule). Switch: Sound button / pu-snd */
-const snd=(()=>{let ac=null,mg=null,nb=null,dst=null;const on=()=>{try{return localStorage.getItem('pu-snd')!='0'}catch(e){return true}};
+/* ocean sounds, synthesised with Web Audio (no files). Quiet, and only after the user has touched the page (browser rule). Switch: Sound button / pu-snd ('1' = on; off by default) */
+const snd=(()=>{let ac=null,mg=null,nb=null,dst=null;const on=()=>{try{return localStorage.getItem('pu-snd')=='1'}catch(e){return false}};
  function ctx(){if(!on())return null;try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C();mg=ac.createGain();mg.gain.value=.6;mg.connect(ac.destination);
    const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=Math.random()*2-1;nb=b}
   if(ac.state!='running'){ac.resume();return null}return ac}catch(e){return null}}

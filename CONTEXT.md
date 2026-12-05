@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.49)
+## Current state (v1.8.50)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.50** Ocean sound is OFF by default for everyone (pu-snd must be '1' to play); each user turns it on with the speaker icon and the choice is remembered per browser. Anyone who had switched it on (or off) before keeps what they chose only if they had clicked the icon; an untouched browser is now silent.
 - **v1.8.49** Everyone, admin included, lands on the Dashboard after signing in. Before, an admin was sent to Settings when no CUCM address was saved yet; now a toast says CUCM is not set up and points to Settings. Also the update icon keeps its icon styling when an update is available (classList.add instead of replacing className).
 - **v1.8.48** Audit log > new 'Phone lifecycle' tab (the Events tab is unchanged, now one of two tabs): one line per phone life built from the existing audit entries (audit.lifecycle(), GET /api/audit/lifecycle, CSV at /api/audit/lifecycle/export, same per-user scoping as Events). Columns: Phone (+model, owner for admin), Added (New in CUCM / Already in CUCM, when, by whom), Stage 1 and Stage 2 (Completed / Not needed / Already latest / In progress, with time, +minutes since added and 'took' minutes), Completed, Removed from CUCM (when, by whom, +minutes), Total time, Status; search, status filter, paging, refresh every 10 s. A phone re-added after deletion gets a new line. Limits: reads the same 7-day audit data, so phones added before that show 'Before this log'.
 - **v1.8.47** More realistic thunder with a location: each strike gets a random distance; the sound is panned left/right to match where the bolt is on screen (StereoPanner), arrives later the farther it is (0.1-1.8 s after the flash), close strikes start with a sharp crack then a rolling rumble, far ones are only a soft, duller rumble.
