@@ -154,6 +154,7 @@ body.locked{padding-top:0}body.locked>header,body.locked>main,body.locked>.wm{di
 .starfx .spk{position:absolute;left:50%;top:46%;width:12px;height:12px;background:#ffd34d;clip-path:polygon(50% 0,61% 35%,98% 38%,68% 59%,79% 91%,50% 72%,21% 91%,32% 59%,2% 38%,39% 35%);opacity:0}
 .urow .tag.st{background:#fff4d1;color:#8a6200}[data-theme=dark] .urow .tag.st{background:#3b2d0c;color:#f6c75c}
 @media(prefers-reduced-motion:reduce){.stars svg{animation:none}}
+#mac.bad{border-color:#ef4444!important;box-shadow:0 0 0 2px rgba(239,68,68,.22)}#mac.good{border-color:#22c55e!important}
 .health{display:flex;gap:6px;flex-wrap:nowrap;margin:0 4px 0 0}.hc{display:inline-flex;align-items:center;gap:7px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid var(--bd2);background:var(--soft);color:var(--fg,inherit);cursor:pointer;user-select:none}
 .hc .ic{width:15px;height:15px;flex:none;overflow:visible}.hc .ring{transform-box:fill-box;transform-origin:center;opacity:0}
 .hc.ok .ring,.hc.bad .ring{animation:hcpulse 2.6s ease-out infinite}.hc .mk{stroke-dasharray:18;stroke-dashoffset:18;animation:hcdraw .6s .1s ease-out forwards}
@@ -737,9 +738,22 @@ function toggleTheme(){const d=document.documentElement.getAttribute('data-theme
 setThemeLabel();
 function clearMac(){el('mac').value=''}
 clearMac();setTimeout(clearMac,300);setTimeout(clearMac,1200);window.addEventListener('pageshow',clearMac);
-el('add').onclick=async()=>{el('addmsg').textContent='';const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
- try{await addOne(el('mac').value,el('model').value,'',false);toast('Phone added to CUCM','ok');el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
+el('add').onclick=async()=>{el('addmsg').textContent='';const pm=parseMac(el('mac').value);if(!pm.mac){macShow(pm,true);el('mac').focus();return}const mm=el('mac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(mm.length==12&&rows[mm]&&lastList.some(x=>x.mac==mm)){dupPhone(mm);return}
+ try{await addOne(pm.mac,el('model').value,'',false);toast('Phone added to CUCM','ok');macShow({empty:1});el('mac').value='';el('mac').focus()}catch(e){if(/already configured in CUCM/.test(e.message)){existsInCucm(mm);return}dialog('Cannot add phone','<div style="color:#b91c1c">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}};
 for(const i of['mac'])el(i).addEventListener('keydown',e=>{if(e.key=='Enter')el('add').click()});
+/* MAC field: strict format check while typing (A-F / 0-9 only, 12 digits, SEP prefix allowed), tidy format on leaving the field */
+function parseMac(v){let s=String(v||'').trim().toUpperCase();if(!s)return{empty:1};if(s.startsWith('SEP'))s=s.slice(3);
+ if(/[^0-9A-F.:\- ]/.test(s))return{err:'A MAC address only has the digits 0-9 and the letters A-F',bad:1};
+ const h=s.replace(/[.:\- ]/g,'');
+ if(h.length<12)return{err:'A MAC address has 12 hex digits - you have '+h.length,short:1};
+ if(h.length>12)return{err:'Too long - a MAC address has exactly 12 hex digits (you have '+h.length+')',bad:1};
+ if(!/^(?:[0-9A-F]{12}|[0-9A-F]{4}\.[0-9A-F]{4}\.[0-9A-F]{4}|[0-9A-F]{2}([:\- ])(?:[0-9A-F]{2}\1){4}[0-9A-F]{2})$/.test(s))return{err:'Use AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or just 12 digits',bad:1};
+ if(h=='000000000000'||h=='FFFFFFFFFFFF')return{err:'That is not a real phone MAC address',bad:1};
+ if(parseInt(h.slice(0,2),16)&1)return{err:'That is a group (multicast) address, not a phone MAC address',bad:1};
+ return{mac:h,pretty:h.slice(0,4)+'.'+h.slice(4,8)+'.'+h.slice(8)}}
+function macShow(p,force){const f=el('mac'),m=el('addmsg');f.classList.toggle('bad',!!(p.err&&(p.bad||force)));f.classList.toggle('good',!!p.mac);m.textContent=(p.err&&(p.bad||force))?p.err:''}
+el('mac').addEventListener('input',()=>{const f=el('mac'),u=f.value.toUpperCase();if(u!==f.value){const a=f.selectionStart,b=f.selectionEnd;f.value=u;try{f.setSelectionRange(a,b)}catch(e){}}macShow(parseMac(f.value))});   /* letters are capitalised as you type */
+el('mac').addEventListener('blur',()=>{const p=parseMac(el('mac').value);if(p.mac)el('mac').value=p.pretty;macShow(p,true)});
 async function bulkAdd(){const errs=[];for(const l of el('bulk').value.split('\n')){if(!l.trim())continue;const [m,mo]=l.split(/[,\s]+/);try{await addOne(m,mo,'')}catch(e){errs.push(l+' -> '+e.message)}}if(errs.length)dialog('Some phones were not added','<ul style="padding-left:18px;margin:0">'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>',[['OK',closeDlg,'p']]);else el('bulk').value=''}
 async function getLoads(model){if(!loads[model])loads[model]=api('/api/loads?model='+model).catch(e=>({err:e.message,default:'',stage1:[],mpp:[],can_mpp:false}));return loads[model]}
 function dl(id,items){let d=el(id);if(!d){d=document.createElement('datalist');d.id=id;document.body.append(d)}d.innerHTML=items.map(x=>`<option value="${x}">`).join('')}

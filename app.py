@@ -632,11 +632,29 @@ class AddIn(BaseModel):
     adopt: bool = False        # phone already exists in CUCM: manage it without adding or changing its configuration
 
 
+_MAC_FORMS = re.compile(r"^(?:[0-9A-F]{12}|[0-9A-F]{4}\.[0-9A-F]{4}\.[0-9A-F]{4}|[0-9A-F]{2}([:\- ])(?:[0-9A-F]{2}\1){4}[0-9A-F]{2})$")
+
+
 def norm_mac(s):
-    m = re.sub(r"[^0-9A-Fa-f]", "", s).upper()
-    if len(m) != 12:
-        raise HTTPException(400, f"Bad MAC: {s}")
-    return m
+    """Strict MAC check. Accepts AABBCCDDEEFF, AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF, AA BB CC DD EE FF,
+    optionally with a SEP prefix (as CUCM names it). Anything else (stray characters, wrong length, all zeros / all F,
+    group addresses) is refused with a clear message instead of being silently 'cleaned up'."""
+    raw = str(s or "").strip().upper()
+    t = raw[3:] if raw.startswith("SEP") else raw
+    if not t:
+        raise HTTPException(400, "Enter the phone's MAC address")
+    if re.search(r"[^0-9A-F.:\- ]", t):
+        raise HTTPException(400, f"'{str(s)[:40]}' is not a MAC address - it may only contain the digits 0-9 and the letters A-F")
+    h = re.sub(r"[.:\- ]", "", t)
+    if len(h) != 12:
+        raise HTTPException(400, f"A MAC address has exactly 12 hex digits - '{str(s)[:40]}' has {len(h)}")
+    if not _MAC_FORMS.match(t):
+        raise HTTPException(400, "Use AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF or just 12 digits")
+    if h in ("000000000000", "FFFFFFFFFFFF"):
+        raise HTTPException(400, "That is not a real phone MAC address")
+    if int(h[:2], 16) & 1:
+        raise HTTPException(400, "That is a group (multicast) address, not a phone MAC address")
+    return h
 
 
 _exist_q = []
