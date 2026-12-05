@@ -533,19 +533,18 @@ function crStorm(host){const W=innerWidth,H=innerHeight,T=crRnd(36,44)*1000,P=f=
    c=crEl(layer,CR_SVG.cloud,{width:w+'px',left:'0',top:top+'%',opacity:String(crRnd(.8,.95))}),
    xin=side>0?W+w:-w*1.2,xout=side>0?-w*1.3:W+w,drift=crRnd(-50,50);
   c.animate([{transform:'translateX('+xin+'px)',offset:0,easing:'cubic-bezier(.2,.6,.3,1)'},{transform:'translateX('+cx+'px)',offset:.17,easing:'linear'},{transform:'translateX('+(cx+drift)+'px)',offset:.8,easing:'ease-in'},{transform:'translateX('+xout+'px)',offset:1}],{duration:T,fill:'both'})}
- [crEl(layer,'',{},'sp rain'),crEl(layer,'',{},'sp rain r2')].forEach((r,i)=>r.animate([{opacity:0},{opacity:i?.55:.85,offset:.2},{opacity:i?.55:.85,offset:.8},{opacity:0}],{duration:T,fill:'both'}));
+ [crEl(layer,'',{},'sp rain'),crEl(layer,'',{},'sp rain r2')].forEach((r,i)=>r.animate([{opacity:0},{opacity:0,offset:.5},{opacity:i?.55:.85,offset:.6},{opacity:i?.55:.85,offset:.82},{opacity:0}],{duration:T,fill:'both'}));
  const scene=host.parentNode,waves=scene&&scene.querySelectorAll?Array.from(scene.querySelectorAll('b')):[];
  const rate=r=>waves.forEach(b=>{if(b.getAnimations)b.getAnimations().forEach(x=>{if(x.animationName&&x.updatePlaybackRate)x.updatePlaybackRate(r)})});
- [[.10,2.2],[.22,3.4],[.78,2.2],[.92,1.2]].forEach(([f,r])=>setTimeout(()=>{if(on)rate(r)},P(f)));
- waves.forEach((b,i)=>{b.style.transformOrigin='50% 100%';b.animate([{scale:'1 1'},{scale:'1 '+(1.3+i*.2),offset:.2},{scale:'1 '+(1.4+i*.2),offset:.5},{scale:'1 '+(1.25+i*.2),offset:.8},{scale:'1 1'}],{duration:T,easing:'ease-in-out'})});
- const bolt=()=>{if(!on)return;const x=W*crRnd(.1,.9),y0=H*.12,y1=H*crRnd(.38,.5),h=Math.round(y1-y0+8);let p='M0 0',cx=0;
+ [[.5,1.8],[.85,1]].forEach(([f,r])=>setTimeout(()=>{if(on)rate(r)},P(f)));
+ const bolt=()=>{if(!on)return;const left=P(.48)-(Date.now()-t0);const x=W*crRnd(.1,.9),y0=H*.12,y1=H*crRnd(.38,.5),h=Math.round(y1-y0+8);let p='M0 0',cx=0;
   for(let k=1;k<=7;k++){cx+=crRnd(-26,26);p+=' L'+cx.toFixed(0)+' '+Math.round((y1-y0)*k/7)}
   const b=crEl(layer,'<svg viewBox="-60 -4 120 '+h+'" width="120" height="'+h+'" style="display:block;overflow:visible"><path d="'+p+'" fill="none" stroke="#9cd0ff" stroke-width="9" opacity=".35" stroke-linejoin="round"/><path d="'+p+'" fill="none" stroke="#eaf4ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>',{left:(x-60)+'px',top:y0+'px',width:'120px',opacity:'0',filter:'drop-shadow(0 0 10px #7cc4ff)'});
   b.animate([{opacity:0},{opacity:1,offset:.1},{opacity:.3,offset:.25},{opacity:1,offset:.4},{opacity:0}],{duration:520}).onfinish=()=>b.remove();
   flash.animate([{opacity:0},{opacity:.5,offset:.1},{opacity:.08,offset:.25},{opacity:.4,offset:.4},{opacity:0}],{duration:520});
-  setTimeout(bolt,crRnd(2.5,6.5)*1000)};
- setTimeout(bolt,P(.2));
- layer._cleanup=()=>{on=false;rate(1);waves.forEach(b=>{b.style.transformOrigin=''})};
+  if(left>3500)setTimeout(bolt,crRnd(2.5,4)*1000)};
+ const t0=Date.now();setTimeout(bolt,P(.2));
+ layer._cleanup=()=>{on=false;rate(1)};
  return {d:layer,a:layer.animate([{opacity:1},{opacity:1}],{duration:T})}}
 function crNext(ms){clearTimeout(crTimer);crTimer=setTimeout(()=>{const h=crHost();if(!h||crBusy){crNext(3000);return}
  const t=['boat','ship','dolphins','whale','surfers'].filter(x=>x!=crLast);crLast=(crLast!='storm'&&Math.random()<.16)?'storm':t[Math.floor(Math.random()*t.length)];crBusy=true;try{crRun(h,crLast)}catch(e){crBusy=false;crNext(8000)}},ms)}
