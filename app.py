@@ -23,6 +23,7 @@ from cucm import MODELS, AxlError, Cucm, phone_web, phone_web_text
 
 BASE = Path(__file__).parent
 SETTINGS_F = BASE / "settings.json"
+STARS_F = BASE / "stars.json"              # stars earned per user (one per phone upgraded to MPP)
 SSH_LOADS_F = BASE / "ssh_loads.json"      # firmware list fetched once over SSH and kept on disk
 PHONES_F = BASE / "phones.json"
 DURATIONS_F = BASE / "durations.json"      # how long each stage really took (drives the ETA bars)
@@ -202,7 +203,7 @@ def auth_logout(request: Request):
 
 @app.get("/api/users")
 def users_list():
-    return auth.listing()
+    return [dict(u, stars=stars.get(u["username"], 0)) for u in auth.listing()]
 
 
 @app.post("/api/users")
@@ -241,7 +242,9 @@ def users_delete(name: str, request: Request):
         audit.add("user", f"User '{name}' deleted", user=me_of(request))
     except ValueError as e:
         raise HTTPException(400, str(e))
-    return auth.listing()
+    if stars.pop(name, None) is not None:
+        save_stars()
+    return [dict(u, stars=stars.get(u["username"], 0)) for u in auth.listing()]
 
 axl_lock = threading.Lock()   # CUCM AXL throttles writes (~20/min): serialize and back off
 phones = {}                   # mac -> dict
@@ -264,8 +267,33 @@ def fill_defaults(s):
     return s
 
 
+stars = {}
+
+
+def save_stars():
+    try:
+        STARS_F.write_text(json.dumps(stars, indent=1), encoding="utf-8")
+    except Exception as e:
+        print("could not save stars:", e)
+
+
+def award_star(p):
+    """One star to the phone's owner when Stage 2 (MPP) really completed on it - not for phones that were already on MPP."""
+    name = p.get("by") or ""
+    if name not in auth.users:
+        return
+    stars[name] = stars.get(name, 0) + 1
+    p["star_t"], p["star_n"] = time.time(), stars[name]
+    save_stars()
+    aud(p, "star", f"Star earned by {name} for upgrading to MPP - {stars[name]} in total", name)
+
+
 def load_state():
-    global settings, phones
+    global settings, phones, stars
+    try:
+        stars = json.loads(STARS_F.read_text(encoding="utf-8")) if STARS_F.exists() else {}
+    except Exception:
+        stars = {}
     if SETTINGS_F.exists():
         settings = fill_defaults({**DEFAULT_SETTINGS, **json.loads(SETTINGS_F.read_text())})
     if PHONES_F.exists():
@@ -940,6 +968,8 @@ def complete_step(p):
         after_stage1(p)
     else:
         p["s2"] = "done"
+        if kind:
+            award_star(p)
         asyncio.create_task(finish(p, cucm()))
 
 
@@ -1441,6 +1471,7 @@ def status(request: Request):
     ssh_i = ssh_info()
     ssh_extra = (f" Firmware list: {ssh_i['count']} loads read " + time.strftime("%d-%b-%y", time.localtime(ssh_i["fetched"])) + ".") if ssh_i["count"] else " Firmware list not read yet."
     return dict(
+        stars=stars.get(request.state.me["username"], 0),
         axl=one("axl", bool(settings.get("host") and settings.get("username")), "CUCM is not set up yet (Settings)",
                 "Not checked yet", "AXL answers - CUCM is reachable and the login works", "Cannot reach CUCM AXL"),
         ris=one("ris", bool(settings.get("host")), "CUCM is not set up yet (Settings)",

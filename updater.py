@@ -12,7 +12,7 @@ import requests
 REPO = "dharmesp/LAWA-Firware-Upgrade"
 BRANCH = "main"
 BASE = Path(__file__).parent
-KEEP = {"settings.json", "phones.json", "ssh_loads.json", "users.json", "sessions.json", "durations.json", "audit.jsonl", "certs", ".venv", ".git", "__pycache__"}  # never overwritten
+KEEP = {"settings.json", "phones.json", "ssh_loads.json", "users.json", "sessions.json", "stars.json", "durations.json", "audit.jsonl", "certs", ".venv", ".git", "__pycache__"}  # never overwritten
 
 
 def local_version():
