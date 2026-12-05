@@ -514,7 +514,7 @@ const snd=(()=>{let ac=null,mg=null,nb=null;const on=()=>{try{return localStorag
   woo(){run((c,t)=>{for(let i=0;i<3;i++){const d=i*.28;tone(c,420+i*50,760+i*40,t+d,.55,.03,'triangle',2500,[7,12]);noise(c,t+d+.4,.35,.025,'bandpass',1800,.6,.05)}})},
   thunder(delay){run((c,t)=>{t+=delay||0;noise(c,t,.16,.22,'highpass',1800,.8,.004);const r=noise(c,t+.05,3.4,.55,'lowpass',260,.7,.25);r.fl.frequency.exponentialRampToValueAtTime(55,t+3.4);
    noise(c,t+.9,1.8,.22,'lowpass',200,.7,.3);tone(c,48,30,t+.1,2.6,.12,'sine',200)})},
-  rain(sec){const c=ctx();if(!c)return()=>{};try{const t=c.currentTime+.02,r=noise(c,t,sec,.07,'bandpass',3200,.5,3),r2=noise(c,t,sec,.05,'highpass',6500,.5,3);return()=>{try{r.g.gain.cancelScheduledValues(c.currentTime);r.g.gain.setTargetAtTime(.0001,c.currentTime,.4);r2.g.gain.cancelScheduledValues(c.currentTime);r2.g.gain.setTargetAtTime(.0001,c.currentTime,.4)}catch(e){}}}catch(e){return()=>{}}},
+  rain(sec){const c=ctx();if(!c)return()=>{};try{const t=c.currentTime+.02,r=noise(c,t,sec,.022,'bandpass',3000,.5,4),r2=noise(c,t,sec,.012,'highpass',7000,.5,4);return()=>{try{r.g.gain.cancelScheduledValues(c.currentTime);r.g.gain.setTargetAtTime(.0001,c.currentTime,.4);r2.g.gain.cancelScheduledValues(c.currentTime);r2.g.gain.setTargetAtTime(.0001,c.currentTime,.4)}catch(e){}}}catch(e){return()=>{}}},
   wake(){if(on())ctx()},on};
  try{if(window.addEventListener)['pointerdown','keydown','touchstart'].forEach(e=>window.addEventListener(e,()=>A.wake(),{passive:true}))}catch(e){}
  return A})();
@@ -561,7 +561,7 @@ function crStorm(host){const W=innerWidth,H=innerHeight,T=crRnd(36,44)*1000,P=f=
    c=crEl(layer,CR_SVG.cloud,{width:w+'px',left:'0',top:top+'%',opacity:String(crRnd(.8,.95))}),
    xin=side>0?W+w:-w*1.2,xout=side>0?-w*1.3:W+w,drift=crRnd(-50,50);
   c.animate([{transform:'translateX('+xin+'px)',offset:0,easing:'cubic-bezier(.2,.6,.3,1)'},{transform:'translateX('+cx+'px)',offset:.17,easing:'linear'},{transform:'translateX('+(cx+drift)+'px)',offset:.8,easing:'ease-in'},{transform:'translateX('+xout+'px)',offset:1}],{duration:T,fill:'both'})}
- [crEl(layer,'',{},'cr rain'),crEl(layer,'',{},'cr rain r2')].forEach((r,i)=>r.animate([{opacity:0},{opacity:0,offset:.5},{opacity:i?.55:.85,offset:.6},{opacity:i?.55:.85,offset:.82},{opacity:0}],{duration:T,fill:'both'}));
+ [crEl(layer,'',{},'cr rain'),crEl(layer,'',{},'cr rain r2')].forEach((r,i)=>r.animate([{opacity:0},{opacity:0,offset:.5},{opacity:i?.28:.45,offset:.6},{opacity:i?.28:.45,offset:.82},{opacity:0}],{duration:T,fill:'both'}));
  const scene=host.parentNode,waves=scene&&scene.querySelectorAll?Array.from(scene.querySelectorAll('b')):[];
  const rate=r=>waves.forEach(b=>{if(b.getAnimations)b.getAnimations().forEach(x=>{if(x.animationName&&x.updatePlaybackRate)x.updatePlaybackRate(r)})});
  [[.5,1.8],[.85,1]].forEach(([f,r])=>setTimeout(()=>{if(on)rate(r)},P(f)));

@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.38)
+## Current state (v1.8.39)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.39** Light rain: rain sound about a third as loud (softer, slower fade-in) and the rain streaks about half as visible.
 - **v1.8.38** Ocean sounds, synthesised with Web Audio (no audio files, quiet): thunder with each lightning flash (crack + rumble) and a rain bed while it rains; ship horn blasts (long+short, twice per pass); small boat toots; dolphin chirps on every leap; whale moans and spout whoosh; surfer whoops. Only in the Ocean background, only after the first click/keypress on the page (browser autoplay rule). Sound On/Off button in the header and on the sign-in page (pu-snd, default on). Decision: all sounds are generated in code so the updater has no asset files to ship.
 - **v1.8.37** Fixed the spinning in the ocean scenes: the creature/storm layers used the class name sp, which is also the page's small loading-spinner (rotating ring) class, so every cloud, sky and rain layer rotated in a circle. Renamed to cr.
 - **v1.8.36** Storm reworked as a sequence, no more spinning/swelling of the sea: clouds slide in from the top left and top right and settle, then 2-3 lightning strikes (20%-48% of the storm), then rain falls (50%-82%) while the waves run faster (1.8x), then clouds leave and it clears. Removed the wave scale animation.
