@@ -95,24 +95,29 @@ def lifecycle(who=None):
     """One row per phone life (added -> stages -> completed -> removed), built from the existing audit entries.
     Newest first. A phone added again after it was deleted gets a new row."""
     recs = [r for r in reversed(read(MAX_LINES, who)) if r.get("mac")]          # oldest first
-    cur, rows = {}, []
+    cur = {}                       # ONE row per MAC: a phone that is added again updates its own line instead of getting a new one
 
-    def new(r, added):
-        row = dict(mac=r["mac"], model=r.get("model", ""), owner=r.get("owner", ""), first=r["t"],
-                   added=r["t"] if added else None, added_by=r.get("user", "") if added else "",
-                   source="", registered=None, s1=None, s2=None, completed=None, removed=None,
-                   cancelled=None, error=None)
-        rows.append(row)
-        cur[r["mac"]] = row
-        return row
+    def fresh(r, added):
+        return dict(mac=r["mac"], model=r.get("model", ""), owner=r.get("owner", ""), first=r["t"], last=r["t"], cycles=1 if added else 0,
+                    added=r["t"] if added else None, added_by=r.get("user", "") if added else "",
+                    source="", registered=None, s1=None, s2=None, completed=None, removed=None,
+                    cancelled=None, error=None)
 
     for r in recs:
         ev, mac = r["ev"], r["mac"]
         if ev in ("added", "adopted"):
-            row = new(r, True)
+            old = cur.get(mac)
+            row = fresh(r, True)
             row["source"] = "existing" if ev == "adopted" else "new"
+            if old:                                    # same line, restarted: keep the model/owner, count the extra round
+                row["cycles"] = old["cycles"] + 1
+                row["first"] = old["first"]
+            cur[mac] = row
             continue
-        row = cur.get(mac) or new(r, False)
+        row = cur.get(mac)
+        if row is None:
+            row = cur[mac] = fresh(r, False)
+        row["last"] = r["t"]
         if r.get("model") and not row["model"]:
             row["model"] = r["model"]
         if r.get("owner"):
@@ -134,9 +139,9 @@ def lifecycle(who=None):
             row["cancelled"] = dict(t=t, by=by)
         elif ev in ("deleted", "dismissed"):
             row["removed"] = dict(kind=ev, t=t, by=by, text=text)
-            cur.pop(mac, None)
         elif ev == "error":
             row["error"] = dict(t=t, text=text)
+    rows = list(cur.values())
     for row in rows:
         if row["removed"] and row["removed"]["kind"] == "deleted":
             row["status"] = "removed"
@@ -150,7 +155,7 @@ def lifecycle(who=None):
             row["status"] = "error"
         else:
             row["status"] = "running"
-    rows.sort(key=lambda x: x["added"] or x["first"], reverse=True)
+    rows.sort(key=lambda x: x["last"], reverse=True)       # most recently updated line first
     return rows
 
 

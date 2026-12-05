@@ -309,6 +309,22 @@ def cucm():
     return Cucm(settings)
 
 
+health = dict(axl=dict(ok=None, t=0, err=""), ris=dict(ok=None, t=0, err=""), ssh=dict(ok=None, t=0, err=""))
+_hc_last = [0.0]
+
+
+def _h(k, ok, err=""):
+    health[k].update(ok=ok, t=time.time(), err="" if ok else str(err)[:300])
+
+
+def _axl_down(e):
+    """Is this error 'CUCM unreachable / login refused' (True) rather than a normal AXL answer such as 'item not found' (False)?"""
+    if not isinstance(e, AxlError):
+        return True
+    m = str(e).lower()
+    return m.startswith("http ") or "401" in m or "unauthor" in m or "authenticat" in m
+
+
 def axl_call(fn, *a, retries=4):
     """Run an AXL call serialized, retrying on throttling."""
     gap = WRITE_GAP if getattr(fn, "__name__", "") in WRITE_FNS else READ_GAP
@@ -318,10 +334,16 @@ def axl_call(fn, *a, retries=4):
             if wait > 0:
                 time.sleep(wait)             # pace calls so many phones never burst CUCM
             try:
-                return fn(*a)
+                r = fn(*a)
+                _h("axl", True)
+                return r
             except AxlError as e:
                 if "throttl" not in str(e).lower() and "rate" not in str(e).lower():
+                    _h("axl", not _axl_down(e), e)
                     raise
+            except Exception as e:
+                _h("axl", False, e)
+                raise
             finally:
                 _axl_last[0] = time.time()
         time.sleep(15 * (i + 1))
@@ -1297,6 +1319,7 @@ async def monitor():
                     bump()
                     try:
                         ris = await asyncio.to_thread(Cucm(settings).ris, [p["name"] for p in live])
+                        _h("ris", True)
                         for p in live:
                             p["ris_at"] = ris_t
                             p["ris_error"] = ""
@@ -1304,6 +1327,7 @@ async def monitor():
                             p["ris_seen"] = p["name"] in ris
                     except Exception as e:
                         ris = {}
+                        _h("ris", False, e)
                         for p in live:
                             p["ris_busy"] = False
                             p["ris_at"] = time.time()
@@ -1363,6 +1387,74 @@ async def startup():
         print("\n" + bar + "\n  First start - built-in administrator created\n  Username: admin\n  Password: " + pw + "\n  (shown once; change it in Settings > Users. Delete users.json to reset.)\n" + bar + "\n", flush=True)
     load_state()
     asyncio.create_task(monitor())
+    asyncio.create_task(health_loop())
+
+
+def ssh_port_probe():
+    """Is the CUCM SSH port reachable? A plain TCP connect - no login, nothing is sent."""
+    h = ssh_host()
+    if not h:
+        return
+    try:
+        with socket.create_connection((h, 22), timeout=3):
+            _h("ssh", True)
+    except Exception as e:
+        _h("ssh", False, e)
+
+
+async def health_probe():
+    """At most ONE cheap AXL call (getCCMVersion) and one TCP connect; skipped when real traffic already proved it works."""
+    _hc_last[0] = time.time()
+    if settings.get("host") and settings.get("username") and time.time() - health["axl"]["t"] > 150:
+        try:
+            await asyncio.to_thread(axl_call, Cucm(settings).version)
+        except Exception:
+            pass
+    if ssh_host() and settings.get("ssh_user"):
+        await asyncio.to_thread(ssh_port_probe)
+
+
+async def health_loop():
+    await asyncio.sleep(5)
+    while True:
+        try:
+            await health_probe()
+        except Exception:
+            pass
+        await asyncio.sleep(180)
+
+
+@app.get("/api/status")
+def status(request: Request):
+    """Connection health for the dashboard chips. Error text is only shown to administrators."""
+    adm = request.state.me["role"] == "admin"
+
+    def one(k, configured, off_text, wait_text, ok_text, bad_text):
+        h = health[k]
+        if not configured:
+            return dict(state="off", text=off_text, t=0)
+        if h["ok"] is None:
+            return dict(state="wait", text=wait_text, t=0)
+        if h["ok"]:
+            return dict(state="ok", text=ok_text, t=h["t"])
+        return dict(state="bad", text=bad_text + ((": " + h["err"]) if adm and h["err"] else ""), t=h["t"])
+    ssh_i = ssh_info()
+    ssh_extra = (f" Firmware list: {ssh_i['count']} loads read " + time.strftime("%d-%b-%y", time.localtime(ssh_i["fetched"])) + ".") if ssh_i["count"] else " Firmware list not read yet."
+    return dict(
+        axl=one("axl", bool(settings.get("host") and settings.get("username")), "CUCM is not set up yet (Settings)",
+                "Not checked yet", "AXL answers - CUCM is reachable and the login works", "Cannot reach CUCM AXL"),
+        ris=one("ris", bool(settings.get("host")), "CUCM is not set up yet (Settings)",
+                "Checked while phones are being managed", "Registration (RIS) answers", "RIS is not answering"),
+        ssh=one("ssh", bool(ssh_host() and settings.get("ssh_user")), "SSH is not set up (only needed to read the firmware list - Settings)",
+                "Not checked yet", "SSH port 22 is reachable." + ssh_extra, "SSH port 22 is not reachable"))
+
+
+@app.post("/api/status/check")
+async def status_check(request: Request):
+    if time.time() - _hc_last[0] > 8:          # a click never hammers CUCM: at most one probe per 8 s
+        health["axl"]["t"] = 0
+        await health_probe()
+    return status(request)
 
 
 @app.get("/api/help")

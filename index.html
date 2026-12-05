@@ -147,6 +147,9 @@ body.locked{padding-top:0}body.locked>header,body.locked>main,body.locked>.wm{di
 
 .subtabs{display:flex;gap:6px;margin:0 0 10px}.subtabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
 .lc td{line-height:1.35}.lc td small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}.lc td .b{white-space:nowrap}.lc td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.health{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.hc{display:inline-flex;align-items:center;gap:7px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--bd2);background:var(--soft);color:var(--fg,inherit);cursor:pointer;user-select:none}
+.hc i{width:8px;height:8px;border-radius:50%;background:#94a3b8;flex:none}.hc.ok i{background:#22c55e}.hc.bad i{background:#ef4444}.hc.wait i{background:#f59e0b}.hc small{font-weight:500;color:var(--mut);font-size:11.5px}.hc.bad small{color:#ef4444}
+.lc td small.cy{display:inline;margin-left:6px;color:var(--mut)}
 .aud th,.aud td{padding:7px 10px;text-align:left;vertical-align:top;font-size:12.5px;overflow-wrap:anywhere}.aud tbody td{border-bottom:1px solid var(--bd2)}
 .aud td.tm{white-space:nowrap;color:var(--mut);font-variant-numeric:tabular-nums}.aud td.dayrow{background:var(--soft);font-weight:700;font-size:11.5px;color:var(--mut);letter-spacing:.4px}
 .btnlink{display:inline-block;padding:4px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--card);color:var(--tx);text-decoration:none;font-size:12.5px}.btnlink:hover{background:var(--soft)}
@@ -352,6 +355,7 @@ body.locked #appbg{display:none}
  <iframe id="helpf" title="Help" style="width:100%;height:calc(100vh - 135px);min-height:420px;border:1px solid var(--bd);border-radius:10px;background:#fff"></iframe>
 </section>
 <section id="d">
+ <div id="health" class="health"></div>
  <div class="card" style="padding:10px 12px">
   <div class="bar">
    <input id="mac" name="phone-mac-entry" placeholder="MAC  AABB.CCDD.EEFF" size="20" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
@@ -507,7 +511,7 @@ function renderLife(){const q=el('lq').value.trim().toLowerCase(),g=el('lst').va
  const rows=lifeRows.filter(r=>(!g||r.status==g)&&(!q||(r.mac+' '+r.model+' '+(r.owner||'')+' '+(r.added_by||'')+' '+(r.removed?r.removed.by:'')).toLowerCase().includes(q)));
  const per=+el('lpg').value,pages=Math.max(1,Math.ceil(rows.length/per));if(lPage>=pages)lPage=pages-1;const n=rows.length,from=lPage*per,now=Date.now()/1000;let h='';
  for(const r of rows.slice(from,from+per)){const t0=r.added||r.first,rm=r.removed;
-  const addC=r.added?'<span class="b '+(r.source=='existing'?'':'pri')+'">'+(r.source=='existing'?'Already in CUCM':'New in CUCM')+'</span><small>'+lcT(r.added)+' &middot; '+esc(r.added_by||'')+'</small>':'<span class="b">Before this log</span><small>first seen '+lcT(r.first)+'</small>';
+  const addC=r.added?'<span class="b '+(r.source=='existing'?'':'pri')+'">'+(r.source=='existing'?'Already in CUCM':'New in CUCM')+'</span>'+(r.cycles>1?'<small class="cy" title="Added to the app again - this line shows the latest round; earlier rounds are in the Events tab">added '+r.cycles+' times</small>':'')+'<small>'+lcT(r.added)+' &middot; '+esc(r.added_by||'')+'</small>':'<span class="b">Before this log</span><small>first seen '+lcT(r.first)+'</small>';
   const comC=r.completed?'<span class="b ok" title="'+esc(r.completed.text)+'">Completed</span><small>'+lcT(r.completed.t)+' &middot; +'+fmtMin(r.completed.t-t0)+'</small>':(r.error&&!rm?'<span class="b bad" title="'+esc(r.error.text)+'">Error</span><small>'+lcT(r.error.t)+'</small>':'<span class="mut">-</span>');
   let remC;if(rm){const who=/outside this app/.test(rm.text)?'outside the app':(!rm.by||rm.by=='system'?'automatic':esc(rm.by));
    remC=rm.kind=='deleted'?'<span class="b warn" title="'+esc(rm.text)+'">Removed</span><small>'+lcT(rm.t)+' &middot; by '+who+' &middot; +'+fmtMin(rm.t-t0)+'</small>':'<span class="b" title="'+esc(rm.text)+'">Left in CUCM</span><small>'+lcT(rm.t)+' &middot; by '+who+'</small>'}
@@ -519,6 +523,14 @@ function renderLife(){const q=el('lq').value.trim().toLowerCase(),g=el('lst').va
  el('lrows').innerHTML=h||'<tr><td colspan="8" class="mut" style="padding:18px;text-align:center">No phones yet</td></tr>';el('lcount').textContent=n+(n==lifeRows.length?'':' of '+lifeRows.length)+' phones (last 7 days)';
  const pg=n?'<button onclick="lPage=0;renderLife()"'+(lPage?'':' disabled')+'>&laquo;</button><button onclick="lPage--;renderLife()"'+(lPage?'':' disabled')+'>&lsaquo; Prev</button><span>'+(from+1)+'-'+Math.min(n,from+per)+' of '+n+' &middot; page '+(lPage+1)+' / '+pages+'</span><button onclick="lPage++;renderLife()"'+(lPage<pages-1?'':' disabled')+'>Next &rsaquo;</button><button onclick="lPage='+(pages-1)+';renderLife()"'+(lPage<pages-1?'':' disabled')+'>&raquo;</button>':'';
  el('lpager').innerHTML=pg;el('lpager2').innerHTML=pg}
+/* connection chips on the dashboard: App / CUCM AXL / RIS / SSH (GET /api/status, click = check now) */
+let hcData=null;
+function hcAgo(t){if(!t)return'';const s=Date.now()/1000-t;return s<60?'just now':s<3600?Math.round(s/60)+' min ago':Math.round(s/3600)+' h ago'}
+async function loadHealth(force){try{hcData=await api('/api/status'+(force?'/check':''),force?{method:'POST'}:undefined)}catch(e){hcData=null}renderHealth()}
+function renderHealth(){const d=hcData,W={ok:'OK',bad:'Down',wait:'...',off:'Off'},
+ items=d?[['App',{state:'ok',text:'The app is running'}],['CUCM AXL',d.axl],['RIS',d.ris],['SSH',d.ssh]]:[['App',{state:'bad',text:'Cannot reach the app - it may be restarting. Retrying...'}]];
+ el('health').innerHTML=items.map(([n,x])=>'<span class="hc '+x.state+'" title="'+esc(x.text+(x.t?' - checked '+hcAgo(x.t):'')+' (click to check now)')+'" onclick="loadHealth(true)"><i></i>'+n+'<small>'+(x.state=='ok'&&n=='App'?'running':W[x.state])+'</small></span>').join('')}
+setInterval(()=>{if(started&&!document.hidden&&!el('d').classList.contains('hid'))loadHealth()},15000);
 setInterval(()=>{if(!el('a').classList.contains('hid')&&!el('a-lc').classList.contains('hid')&&document.activeElement!==el('lq'))loadLife()},10000);
 
 function tickClock(){const p=fmtT(Date.now()/1000).split(' : ');p[0]=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date().getDay()]+', '+p[0];if(el('clk_d').textContent!==p[0])el('clk_d').textContent=p[0];if(el('clk_t').textContent!==p[1])el('clk_t').textContent=p[1]}
@@ -855,6 +867,6 @@ async function doUpdate(r){dialog('Updating','<span class="spin"></span>Download
  setTimeout(function w(){fetch('/api/models').then(()=>location.reload()).catch(()=>setTimeout(w,1500))},5000)}
 async function startApp(){api('/api/update/check').then(r=>{el('ver').textContent=' · v'+r.current+(r.update_available?' •':'');el('ver').classList.toggle('avail',!!r.update_available);el('ver').title='Version '+r.current+(r.update_available?' - update available':'');if(r.update_available&&me.role=='admin'){el('upd').classList.add('p');checkUpdate(true)}});models=await api('/api/models');el('model').innerHTML=Object.keys(models).map(m=>`<option value="${m}">${m}${models[m].mpp?'':' (no MPP)'}</option>`).join('');el('model').value='8851';
  const es=new EventSource('/api/stream');es.onmessage=e=>{el('conn').textContent='live';el('conn').className='mut live';render(JSON.parse(e.data))};es.onerror=()=>{el('conn').textContent='disconnected - retrying';el('conn').className='mut'};
- tab('d');if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)toast('CUCM is not set up yet - open Settings to enter the CUCM address and login','bad')}}
+ tab('d');loadHealth();if(me.role=='admin'){const s=await api('/api/settings');if(!s.host)toast('CUCM is not set up yet - open Settings to enter the CUCM address and login','bad')}}
 boot();
 </script><div id="toasts"></div></body></html>
