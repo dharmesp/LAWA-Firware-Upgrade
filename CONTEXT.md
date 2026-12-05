@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.46)
+## Current state (v1.8.47)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.47** More realistic thunder with a location: each strike gets a random distance; the sound is panned left/right to match where the bolt is on screen (StereoPanner), arrives later the farther it is (0.1-1.8 s after the flash), close strikes start with a sharp crack then a rolling rumble, far ones are only a soft, duller rumble.
 - **v1.8.46** Storms come much more often: after 2 normal visits there is a 35% chance, and a storm is guaranteed after at most 4 normal visits (was 16% per visit, so it could take many minutes).
 - **v1.8.45** Dolphins now always enter from the right and swim to the left (mirrored so they face the way they swim); replaces the left-to-right rule of v1.8.40.
 - **v1.8.44** Background button is now a picture icon (tooltip Choose your background); top bar is all icons: theme, background, sound, update.

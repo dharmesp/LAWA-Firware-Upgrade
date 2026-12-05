@@ -494,16 +494,16 @@ const CR_SVG={
 const crRnd=(a,b)=>a+Math.random()*(b-a);
 let crBusy=false,crLast='',crTimer=0;
 /* ocean sounds, synthesised with Web Audio (no files). Quiet, and only after the user has touched the page (browser rule). Switch: Sound button / pu-snd */
-const snd=(()=>{let ac=null,mg=null,nb=null;const on=()=>{try{return localStorage.getItem('pu-snd')!='0'}catch(e){return true}};
+const snd=(()=>{let ac=null,mg=null,nb=null,dst=null;const on=()=>{try{return localStorage.getItem('pu-snd')!='0'}catch(e){return true}};
  function ctx(){if(!on())return null;try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C();mg=ac.createGain();mg.gain.value=.6;mg.connect(ac.destination);
    const n=ac.sampleRate*2,b=ac.createBuffer(1,n,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=Math.random()*2-1;nb=b}
   if(ac.state!='running'){ac.resume();return null}return ac}catch(e){return null}}
  const env=(c,g,t,at,dur,v)=>{g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+at);g.gain.setValueAtTime(v,t+Math.max(at,dur-.25));g.gain.exponentialRampToValueAtTime(.0001,t+dur)};
  function tone(c,f0,f1,t,dur,v,type,lp,vib){const o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();o.type=type||'sine';o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+dur);
-  fl.type='lowpass';fl.frequency.value=lp||8000;env(c,g,t,Math.min(.08,dur/3),dur,v);o.connect(fl);fl.connect(g);g.connect(mg);
+  fl.type='lowpass';fl.frequency.value=lp||8000;env(c,g,t,Math.min(.08,dur/3),dur,v);o.connect(fl);fl.connect(g);g.connect(dst||mg);
   if(vib){const l=c.createOscillator(),lg=c.createGain();l.frequency.value=vib[0];lg.gain.value=vib[1];l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+dur+.1)}o.start(t);o.stop(t+dur+.1)}
  function noise(c,t,dur,v,type,fq,q,at){const s=c.createBufferSource(),g=c.createGain(),fl=c.createBiquadFilter();s.buffer=nb;s.loop=true;fl.type=type;fl.frequency.value=fq;fl.Q.value=q||.7;
-  env(c,g,t,at||.05,dur,v);s.connect(fl);fl.connect(g);g.connect(mg);s.start(t,Math.random());s.stop(t+dur+.1);return {g,fl}}
+  env(c,g,t,at||.05,dur,v);s.connect(fl);fl.connect(g);g.connect(dst||mg);s.start(t,Math.random());s.stop(t+dur+.1);return {g,fl}}
  const run=(fn)=>{const c=ctx();if(c)try{fn(c,c.currentTime+.02)}catch(e){}};
  const A={
   horn(len){run((c,t)=>{[98,123].forEach(f=>tone(c,f,f*.985,t,len,.07,'sawtooth',520))})},
@@ -512,8 +512,14 @@ const snd=(()=>{let ac=null,mg=null,nb=null;const on=()=>{try{return localStorag
   moan(){run((c,t)=>{tone(c,85,170,t,1.6,.11,'sine',600,[5,6]);tone(c,170,95,t+1.5,2.2,.1,'sine',600,[4,5]);tone(c,255,190,t+.3,2.6,.025,'sine',700)})},
   whoosh(){run((c,t)=>{noise(c,t,1.4,.05,'bandpass',900,.8,.25)})},
   woo(){run((c,t)=>{for(let i=0;i<3;i++){const d=i*.28;tone(c,420+i*50,760+i*40,t+d,.55,.03,'triangle',2500,[7,12]);noise(c,t+d+.4,.35,.025,'bandpass',1800,.6,.05)}})},
-  thunder(delay){run((c,t)=>{t+=delay||0;noise(c,t,.16,.22,'highpass',1800,.8,.004);const r=noise(c,t+.05,3.4,.55,'lowpass',260,.7,.25);r.fl.frequency.exponentialRampToValueAtTime(55,t+3.4);
-   noise(c,t+.9,1.8,.22,'lowpass',200,.7,.3);tone(c,48,30,t+.1,2.6,.12,'sine',200)})},
+  /* pan -1..1 = where the strike is on screen; dist 0 (overhead: sharp crack, loud) .. 1 (far: only a soft low rumble, arrives later) */
+  thunder(pan,dist){run((c,t)=>{const d=dist==null?.4:dist;t+=.08+d*1.7;const v=1-d*.6;dst=null;
+   try{if(c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan||0));p.connect(mg);dst=p}
+    if(d<.55){noise(c,t,.24,.5*v,'bandpass',2600,.6,.003);noise(c,t+.02,.6,.28*v,'highpass',800,.7,.004)}
+    const lp=1500-d*1000;
+    for(let i=0;i<5;i++){const st=t+(d<.55?.12:0)+i*(.35+Math.random()*.5),len=1.2+Math.random()*1.6,
+     r=noise(c,st,len,(.5-i*.06)*v*(.6+Math.random()*.6),'lowpass',lp*(1-i*.12),.7,.15+Math.random()*.2);r.fl.frequency.exponentialRampToValueAtTime(Math.max(60,lp*.15),st+len)}
+    tone(c,45,28,t+.1,2.8,.14*v,'sine',160)}finally{dst=null}})},
   rain(sec){const c=ctx();if(!c)return()=>{};try{const t=c.currentTime+.02,r=noise(c,t,sec,.009,'bandpass',3000,.5,4),r2=noise(c,t,sec,.005,'highpass',7000,.5,4);return()=>{try{r.g.gain.cancelScheduledValues(c.currentTime);r.g.gain.setTargetAtTime(.0001,c.currentTime,.4);r2.g.gain.cancelScheduledValues(c.currentTime);r2.g.gain.setTargetAtTime(.0001,c.currentTime,.4)}catch(e){}}}catch(e){return()=>{}}},
   wake(){if(on())ctx()},on};
  try{if(window.addEventListener)['pointerdown','keydown','touchstart'].forEach(e=>window.addEventListener(e,()=>A.wake(),{passive:true}))}catch(e){}
@@ -570,7 +576,7 @@ function crStorm(host){const W=innerWidth,H=innerHeight,T=crRnd(36,44)*1000,P=f=
   for(let k=1;k<=7;k++){cx+=crRnd(-26,26);p+=' L'+cx.toFixed(0)+' '+Math.round((y1-y0)*k/7)}
   const b=crEl(layer,'<svg viewBox="-60 -4 120 '+h+'" width="120" height="'+h+'" style="display:block;overflow:visible"><path d="'+p+'" fill="none" stroke="#9cd0ff" stroke-width="9" opacity=".35" stroke-linejoin="round"/><path d="'+p+'" fill="none" stroke="#eaf4ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>',{left:(x-60)+'px',top:y0+'px',width:'120px',opacity:'0',filter:'drop-shadow(0 0 10px #7cc4ff)'});
   b.animate([{opacity:0},{opacity:1,offset:.1},{opacity:.3,offset:.25},{opacity:1,offset:.4},{opacity:0}],{duration:520}).onfinish=()=>b.remove();
-  snd.thunder(crRnd(.15,.9));
+  snd.thunder(x/W*2-1,crRnd(0,.9));
   flash.animate([{opacity:0},{opacity:.5,offset:.1},{opacity:.08,offset:.25},{opacity:.4,offset:.4},{opacity:0}],{duration:520});
   if(left>3500)setTimeout(bolt,crRnd(2.5,4)*1000)};
  const t0=Date.now();setTimeout(bolt,P(.2));let stopRain=null;const rt=setTimeout(()=>{if(on)stopRain=snd.rain(T*.34)},P(.5));
