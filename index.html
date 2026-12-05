@@ -542,7 +542,7 @@ function renderHealth(){const d=hcData,W={ok:'OK',bad:'Down',wait:'...',off:'Off
  const tip=x=>x.text+(x.t?' - checked '+hcAgo(x.t):'')+' (click to check now)',key=items.map(([n,x])=>n+x.state).join('|'),box=el('health');
  if(key==hcKey&&box.querySelectorAll){box.querySelectorAll('.hc').forEach((c,i)=>{c.title=tip(items[i][1])});return}   /* same states: only refresh the tooltips, so the icons are not restarted */
  hcKey=key;
- box.innerHTML=items.map(([n,x])=>'<span class="hc '+x.state+'" title="'+esc(tip(x))+'" onclick="loadHealth(true)">'+HC_IC[x.state]+n+'<small>'+(x.state=='ok'&&n=='App'?'running':W[x.state])+'</small></span>').join('')}
+ box.innerHTML=items.map(([n,x])=>'<span class="hc '+x.state+'" title="'+esc(tip(x))+'" onclick="loadHealth(true)">'+HC_IC[x.state]+n+(x.state=='ok'?'':'<small>'+W[x.state]+'</small>')+'</span>').join('')}
 setInterval(()=>{if(started&&!document.hidden)loadHealth()},15000);
 setInterval(()=>{if(!el('a').classList.contains('hid')&&!el('a-lc').classList.contains('hid')&&document.activeElement!==el('lq'))loadLife()},10000);
 
