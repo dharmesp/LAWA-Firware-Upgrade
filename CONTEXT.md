@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.51)
+## Current state (v1.8.52)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.52** The connection chips moved from the top of the Dashboard into the fixed top bar, just before the theme button, to save space; they are visible on every page and refresh every 15 s whenever the tab is visible.
 - **v1.8.51** (1) Dashboard connection chips: App / CUCM AXL / RIS / SSH with a green/red/amber dot (GET /api/status, refreshed every 15 s while the dashboard is open; click a chip = check now via POST /api/status/check, at most one probe per 8 s; hover for details, admins also see the error text). AXL health comes from real AXL calls (axl_call records success/failure; SOAP 'not found' style answers do not count as down) plus at most one getCCMVersion every ~3 min when nothing else has called; RIS from the monitor's polls (no extra queries); SSH is only a TCP connect to port 22 every ~3 min (no login) plus the saved firmware-list info. App chip turns red when the status request itself fails (server restarting/unreachable). (2) Phone lifecycle is now strictly ONE line per MAC that is updated in place (sorted by last update); adding the same MAC again restarts that same line and shows 'added N times' instead of creating another row.
 - **v1.8.50** Ocean sound is OFF by default for everyone (pu-snd must be '1' to play); each user turns it on with the speaker icon and the choice is remembered per browser. Anyone who had switched it on (or off) before keeps what they chose only if they had clicked the icon; an untouched browser is now silent.
 - **v1.8.49** Everyone, admin included, lands on the Dashboard after signing in. Before, an admin was sent to Settings when no CUCM address was saved yet; now a toast says CUCM is not set up and points to Settings. Also the update icon keeps its icon styling when an update is available (classList.add instead of replacing className).
