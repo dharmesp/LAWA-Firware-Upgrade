@@ -267,12 +267,42 @@ def fill_defaults(s):
     return s
 
 
+def _atomic_write(path, text):
+    """Write to a temp file, then swap it in: a crash or power cut can never leave a half-written / empty data file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _load_json(path, default):
+    """Read a JSON data file. If it is empty or damaged (e.g. the app was killed while saving in an older version),
+    keep a copy next to it as <name>.corrupt-<time> and carry on with `default` instead of refusing to start."""
+    try:
+        txt = path.read_text(encoding="utf-8")
+        if not txt.strip():
+            raise ValueError("file is empty")
+        d = json.loads(txt)
+        if not isinstance(d, type(default)):
+            raise ValueError("unexpected content")
+        return d
+    except FileNotFoundError:
+        return default
+    except Exception as e:
+        try:
+            bad = path.with_name(f"{path.name}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}")
+            os.replace(path, bad)
+            print(f"WARNING: {path.name} was unreadable ({e}); moved to {bad.name} and started with an empty one.", flush=True)
+        except Exception:
+            print(f"WARNING: {path.name} was unreadable ({e}); started with an empty one.", flush=True)
+        return default
+
+
 stars = {}
 
 
 def save_stars():
     try:
-        STARS_F.write_text(json.dumps(stars, indent=1), encoding="utf-8")
+        _atomic_write(STARS_F, json.dumps(stars, indent=1))
     except Exception as e:
         print("could not save stars:", e)
 
@@ -291,13 +321,13 @@ def award_star(p):
 def load_state():
     global settings, phones, stars
     try:
-        stars = json.loads(STARS_F.read_text(encoding="utf-8")) if STARS_F.exists() else {}
+        stars = _load_json(STARS_F, {})
     except Exception:
         stars = {}
     if SETTINGS_F.exists():
-        settings = fill_defaults({**DEFAULT_SETTINGS, **json.loads(SETTINGS_F.read_text())})
+        settings = fill_defaults({**DEFAULT_SETTINGS, **_load_json(SETTINGS_F, {})})
     if PHONES_F.exists():
-        phones = json.loads(PHONES_F.read_text())
+        phones = _load_json(PHONES_F, {})
         for p in phones.values():
             if p["state"] == "adding" or p.get("phase") == "apply":
                 p["state"], p["error"] = "error", "Interrupted by app restart - use Retry"
@@ -311,7 +341,7 @@ def bump():
 def save_phones():
     global version
     version += 1
-    PHONES_F.write_text(json.dumps(phones, indent=1))
+    _atomic_write(PHONES_F, json.dumps(phones, indent=1))
 
 
 def aud(p, ev, text, user="system"):
@@ -458,7 +488,7 @@ def put_settings(body: dict, request: Request):
     if spw:
         new["ssh_password"] = spw
     settings = fill_defaults(new)
-    SETTINGS_F.write_text(json.dumps(settings, indent=1))
+    _atomic_write(SETTINGS_F, json.dumps(settings, indent=1))
     caches.clear()
     return {"ok": True}
 
@@ -535,7 +565,7 @@ async def ssh_fetch():
     if not settings.get("ssh_user") or not ssh_host():
         raise RuntimeError("Enter the SSH host and OS administrator login first")
     names = await asyncio.to_thread(sshloads.list_tftp_loads, ssh_host(), settings["ssh_user"], settings["ssh_password"])
-    SSH_LOADS_F.write_text(json.dumps(dict(fetched=time.time(), host=ssh_host(), names=names)))
+    _atomic_write(SSH_LOADS_F, json.dumps(dict(fetched=time.time(), host=ssh_host(), names=names)))
     return names
 
 
@@ -1018,7 +1048,7 @@ def record_duration(p, kind):
     for key in (f"{kind}|{p['plan'][0][1] if p.get('plan') else p.get('t1' if kind == 'stage1' else 't2', '')}", f"{kind}|model:{p.get('model', '')}"):
         d[key] = (d.get(key, []) + [secs])[-5:]
     try:
-        DURATIONS_F.write_text(json.dumps(d), encoding="utf-8")
+        _atomic_write(DURATIONS_F, json.dumps(d))
     except Exception:
         pass
 
