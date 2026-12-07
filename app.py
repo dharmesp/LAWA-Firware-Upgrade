@@ -1422,8 +1422,18 @@ def ensure_https():
     asyncio.get_running_loop().call_later(1.0, updater.restart, port, True, want)
 
 
+def _quiet_conn_errors(loop, ctx):
+    """Windows asyncio logs a traceback when a browser drops a connection abruptly (WinError 10054/10053/10058) while it
+    is being cleaned up. Harmless - the request already finished - so hide just that; every other error still prints."""
+    e = ctx.get("exception")
+    if isinstance(e, (ConnectionResetError, ConnectionAbortedError)) and getattr(e, "winerror", None) in (10054, 10053, 10058):
+        return
+    loop.default_exception_handler(ctx)
+
+
 @app.on_event("startup")
 async def startup():
+    asyncio.get_running_loop().set_exception_handler(_quiet_conn_errors)
     ensure_https()
     auth.load()
     audit.trim()

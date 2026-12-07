@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.59)
+## Current state (v1.8.60)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.8.60** Console no longer prints the harmless Windows 'ConnectionResetError: [WinError 10054] ... _call_connection_lost' tracebacks (a browser dropping a finished connection). app._quiet_conn_errors is set as the asyncio exception handler at startup and ignores only ConnectionReset/Aborted errors with winerror 10054/10053/10058; every other asyncio error is still logged as before.
 - **v1.8.59** Sign-in card restyled as frosted glass (like the reference picture): a compact rounded floating card (sized to its content, vertically centred, with margins) instead of the dark full-height panel, white-tinted translucent gradient, strong blur + saturation (the animated ocean shows through), light edge and top highlight; fields are translucent white with white text. Mobile keeps a rounded card with margins.
 - **v1.8.58** MAC field takes ANY layout: separators (. : - _ / , ; space/tab) are ignored in any mix and any grouping (AA:BB.CCDD-EEFF works), upper or lower case, optional SEP prefix. Still refused: letters outside A-F, anything but 12 digits, all-zero / all-F and group addresses. Replaces the fixed list of formats from v1.8.57 (server norm_mac and page parseMac).
 - **v1.8.57** Strict MAC validation. Server (norm_mac, the only gate for adding a phone): accepts AABBCCDDEEFF, AABB.CCDD.EEFF, AA:BB:CC:DD:EE:FF, AA-BB-CC-DD-EE-FF, AA BB CC DD EE FF, each optionally with a SEP prefix; refuses stray characters, wrong length, mixed separators, all-zero / all-F and group (multicast) addresses with a specific message (before, every non-hex character was silently stripped, so typos could slip through and a SEP prefix broke because the E counted as a digit). Page: the field checks as you type (red border + message on a bad character, green when valid), checks length when you leave the field, capitalises letters as you type, rewrites a valid MAC as AABB.CCDD.EEFF, and Add phone is blocked with the message instead of calling the server.
