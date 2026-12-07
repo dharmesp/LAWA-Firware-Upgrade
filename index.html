@@ -155,6 +155,7 @@ body.locked{padding-top:0}body.locked>header,body.locked>main,body.locked>.wm{di
 .urow .tag.st{background:#fff4d1;color:#8a6200}[data-theme=dark] .urow .tag.st{background:#3b2d0c;color:#f6c75c}
 @media(prefers-reduced-motion:reduce){.stars svg{animation:none}}
 #mac.bad{border-color:#ef4444!important;box-shadow:0 0 0 2px rgba(239,68,68,.22)}#mac.good{border-color:#22c55e!important}
+td.tg1 select,td.tg2 select{pointer-events:none;-webkit-appearance:none;appearance:none;background:transparent!important;border-color:transparent!important;padding-left:0;padding-right:0;font-weight:600;opacity:1!important;cursor:default;text-overflow:ellipsis}
 .health{display:flex;gap:6px;flex-wrap:nowrap;margin:0 4px 0 0}.hc{display:inline-flex;align-items:center;gap:7px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;white-space:nowrap;border:1px solid var(--bd2);background:var(--soft);color:var(--fg,inherit);cursor:pointer;user-select:none}
 .hc .ic{width:15px;height:15px;flex:none;overflow:visible}.hc .ring{transform-box:fill-box;transform-origin:center;opacity:0}
 .hc.ok .ring,.hc.bad .ring{animation:hcpulse 2.6s ease-out infinite}.hc .mk{stroke-dasharray:18;stroke-dashoffset:18;animation:hcdraw .6s .1s ease-out forwards}
@@ -404,7 +405,7 @@ body.locked #appbg{display:none}
    <label>AXL username</label><input id="s_username" name="axl-user-field" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <label>AXL password</label><input id="s_password" name="axl-secret-field" class="secret" placeholder="(unchanged)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" data-lpignore="true" data-1p-ignore data-form-type="other">
    <label>TFTP server</label><input id="s_tftp" placeholder="blank = publisher">
-   <label>Load server</label><input id="s_load_server" placeholder="blank = leave default">
+   <label>External load server</label><input id="s_load_server" placeholder="required - address phones download firmware from" title="Always written to the phone together with the firmware name, for both stages">
   </div>
  </div>
 
@@ -442,7 +443,8 @@ body.locked #appbg{display:none}
 
  <div data-sec="firmware" class="card"><h3>Firmware</h3>
   <div class="models" style="margin-top:0">
-   <details><summary>Preferred MPP firmware per model <span class="mut" id="mppsum"></span></summary><div class="mgrid" id="mppbox"></div></details>
+   <details><summary>CUCM firmware (Stage 1) per model <span class="mut" id="cucmsum"></span></summary><div class="mut hint" style="margin:6px 0">Load name written to the phone in Stage 1. Blank = the latest CUCM firmware the app can find for that model.</div><div class="mgrid" id="cucmbox"></div></details>
+   <details><summary>MPP firmware (Stage 2) per model <span class="mut" id="mppsum"></span></summary><div class="mgrid" id="mppbox"></div></details>
   </div>
   <div class="f2" style="margin-top:10px">
    <label>Extra load names</label><textarea id="s_extra_loads" rows="3" placeholder="one per line, optional  7841=loadname"></textarea>
@@ -488,6 +490,7 @@ async function loadSettings(){settings=await api('/api/settings');renderNet();fo
  if(!el('s_owner_type').value)el('s_owner_type').value='Anonymous';el('s_owner_user').classList.toggle('hid',el('s_owner_type').value!='User');if(!el('s_sipProfileName').value)el('s_sipProfileName').value='Standard SIP Profile';if(!el('s_locationName').value)el('s_locationName').value='Hub_None';
  el('s_ssh_password').placeholder=settings.has_ssh_password?'(saved)':'password';el('s_password').placeholder=settings.has_password?'(saved - leave blank to keep)':'';
  for(const [box,key,pre] of [['btnbox','button_templates','btn_'],['secbox','security_profiles','sec_']]){el(box).replaceChildren();for(const m in models){const i=document.createElement('input');i.id=pre+m;i.value=(settings[key]||{})[m]||(key=='button_templates'?models[m].tmpl:models[m].sec);if(key=='button_templates')i.setAttribute('list','dl_bt_'+m);else{i.setAttribute('list','dl_sec_'+m)}const l=document.createElement('div');l.style.marginBottom='4px';const t=document.createElement('span');t.textContent=m+' ';t.style.display='inline-block';t.style.width='45px';l.append(t,i);el(box).append(l)}}
+ el('cucmbox').replaceChildren();for(const m in models){const i=document.createElement('input');i.id='cucm_'+m;i.placeholder='blank = latest on CUCM';i.value=(settings.cucm_loads||{})[m]||'';const l=document.createElement('div');const t=document.createElement('span');t.textContent=m;l.append(t,i);el('cucmbox').append(l)}el('cucmsum').textContent='('+Object.keys(models).length+' models)';
  loadOptions(false);el('mppbox').replaceChildren();for(const m in models)if(models[m].mpp){const i=document.createElement('input');i.id='mpp_'+m;i.placeholder='MPP load for '+m;i.value=(settings.mpp_loads||{})[m]||'';const l=document.createElement('div');const t=document.createElement('span');t.textContent=m;l.append(t,i);el('mppbox').append(l)}el('mppsum').textContent='('+Object.keys(models).filter(m=>models[m].mpp).length+' models)';el('btnsum').textContent='('+Object.keys(models).length+' models)';el('secsum').textContent=el('btnsum').textContent;renderGlance();loadUsers()}
 async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');m.textContent='loading...';try{const o=await api('/api/cucm/options'+(force?'?force=true':''));
  dl('dl_pool',o.devicePools);dl('dl_pt',o.partitions||[]);dl('dl_cpp',o.commonPhoneProfiles);dl('dl_loc',o.locations);dl('dl_css',o.css);dl('dl_sip',o.sipProfiles);
@@ -495,7 +498,7 @@ async function loadOptions(force){if(!settings.host)return;const m=el('optmsg');
  const e=Object.entries(o.errors||{});m.textContent=e.length?'some lists failed: '+e.map(x=>x[0]+' ('+x[1]+')').join('; '):'loaded '+o.devicePools.length+' device pools';}catch(e){m.textContent=e.message}}
 async function saveSettings(){const b={password:el('s_password').value,ssh_password:el('s_ssh_password').value,auto_delete:el('s_auto_delete').checked,assign_line:el('s_assign_line').checked,mpp_loads:{},button_templates:{},security_profiles:{}};for(const k of SF)b[k]=el('s_'+k).value;
 for(const m in models){b.button_templates[m]=el('btn_'+m).value.trim();b.security_profiles[m]=el('sec_'+m).value.trim()}
- for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
+ b.cucm_loads={};for(const m in models)b.cucm_loads[m]=el('cucm_'+m).value.trim();for(const m in models)if(models[m].mpp)b.mpp_loads[m]=el('mpp_'+m).value.trim();await api('/api/settings',{method:'PUT',body:JSON.stringify(b)});toast('Settings saved','ok');loads={}}
 async function refreshSsh(){const m=el('sshmsg');m.style.color='';m.textContent='Reading TFTP over SSH...';try{const r=await api('/api/loads/refresh-ssh',{method:'POST'});m.textContent='Done - '+r.count+' loads saved';m.style.color='#15803d';loads={};loadSettings()}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
 function sshInfoText(s){const i=s.ssh_loads||{};return i.count?'Saved firmware list: '+i.count+' loads, fetched '+new Date(i.fetched*1000).toLocaleString()+'. SSH is not used again unless you click Refresh.':'No saved firmware list yet.'}
 async function testSsh(){await saveSettings();const m=el('sshmsg');m.textContent='Connecting...';try{const r=await api('/api/settings/test-ssh',{method:'POST'});m.textContent=r.message;m.style.color=r.ok?'#15803d':'#b91c1c'}catch(e){m.textContent=e.message;m.style.color='#b91c1c'}}
@@ -781,9 +784,9 @@ function mk(p){const tr=document.createElement('tr');tr.innerHTML=`<td class=pho
   if(r)toast(r.found?'CUCM says: '+r.status+(r.ip?' - '+r.ip:''):'CUCM has no registration record for this phone yet',r.found&&r.status=='Registered'?'ok':'')};
  t1.onchange=()=>{sel[p.mac].t1=t1.value;refreshRow(p.mac)};t2.onchange=()=>{sel[p.mac].t2=t2.value;refreshRow(p.mac)};
  fill(t1,[],sel[p.mac].t1,'loading...');fill(t2,[],sel[p.mac].t2,'loading...');
- getLoads(p.model).then(L=>{if(!sel[p.mac].t1)sel[p.mac].t1=L.latest_stage1||L.default||'';if(!sel[p.mac].t2&&p.mpp_capable)sel[p.mac].t2=L.mpp_default||L.latest_mpp||'';
-  fill(t1,L.stage1,sel[p.mac].t1,L.stage1.length?'-- choose CUCM firmware --':'-- none found (see Settings) --');
-  fill(t2,L.mpp,sel[p.mac].t2,L.mpp.length?'-- choose MPP firmware --':'-- none found --');
+ getLoads(p.model).then(L=>{if(p.s1!='done'&&p.s1!='running')sel[p.mac].t1=L.target1||'';if(p.mpp_capable&&p.s2!='done'&&p.s2!='running')sel[p.mac].t2=L.target2||'';
+  fill(t1,L.stage1,sel[p.mac].t1,'-- no CUCM firmware (see Settings) --');
+  fill(t2,L.mpp,sel[p.mac].t2,'-- MPP firmware not set (Settings) --');
   sel[p.mac].t1=t1.value;sel[p.mac].t2=t2.value;
   if(L.err||L.note)tr.querySelector('.tgmsg').textContent='Load list: '+(L.err||L.note);refreshRow(p.mac)});
  return tr}
@@ -860,14 +863,14 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  else if(s1=='skipped')h1='<span class=okt>Skipped</span> - phone stays on its current firmware';
  else if(run1)h1='<span class=sp></span>Upgrading to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can1&&p.auto)h1='<span class=autot>AUTO</span> picking firmware...';
- else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip</b>':'Pick a firmware, then Upgrade or Skip';
+ else if(can1)h1=want&&cur&&(cur==want||cur.includes(want))?'Phone is already on this firmware - click <b>Skip</b>':'Firmware is set in Settings - Upgrade or Skip';
  else if(['adding','waiting_reg'].includes(st))h1=p.auto?'<span class=autot>AUTO</span> <span class=lock>starts when the phone registers</span>':'<span class=lock>Waits until the phone registers</span>';
  setH(q('.s1st'),h1);setBar(q('.s1bar'),run1?etaBar(p):s1=='done'?doneBar():'');
  let h2='';
  if(!p.mpp_capable)h2='<span class=lock>No MPP firmware - model not supported by Webex Calling</span>';
  else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
  else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
- else if(can2)h2='Phone is back online. Pick the MPP firmware, then Migrate.';
+ else if(can2)h2='Phone is back online. Migrate to the MPP firmware set in Settings.';
  else if(!['cancelled','error','done','gone'].includes(st))h2=p.auto?'<span class=autot>AUTO</span> <span class=lock>runs after Stage 1</span>':'<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
 function existsInCucm(mm){dialog('Phone already exists in CUCM','<b>SEP'+esc(mm)+'</b> is already configured in CUCM (someone added it).<div class="mut" style="margin-top:8px">The app can still manage it for the upgrade. Its CUCM configuration is <b>not changed</b> - the app only sets the firmware load and resets the phone. It is <b>never deleted automatically</b>.</div>',
@@ -904,7 +907,7 @@ function setH(n,h){if(n._h!==h){n._h=h;n.innerHTML=h}}
 function cancelPhone(p){dialog('Cancel '+p.mac+'?','Stops the upgrade steps and monitoring for this phone.'+(p.state=='upgrading'?'<br><b>A flash already started on the phone will still finish.</b>':'')+'<br>What should happen to <b>'+esc(p.name)+'</b> in CUCM?',
  [['Keep going',closeDlg],['Cancel, keep in CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel',{method:'POST'}),p.mac+' cancelled','Cancel failed')}],['Cancel and delete from CUCM',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/cancel?cucm_too=true',{method:'POST'}),p.mac+' cancelled and removed from CUCM','Cancel failed')},'p']])}
 async function runStage(p,n){const S=sel[p.mac]||{};const t=n==1?S.t1:S.t2;
- if(!t){dialog('Choose a firmware','Pick the '+(n==1?'CUCM':'MPP')+' firmware for '+esc(p.mac)+' first.',[['OK',closeDlg,'p']]);return}
+ if(!t){dialog('No firmware set','There is no '+(n==1?'CUCM':'MPP')+' firmware for '+esc(p.mac)+' yet. An administrator sets it in Settings (together with the external load server).',[['OK',closeDlg,'p']]);return}
  return act(()=>api('/api/phones/'+p.mac+'/'+(n==1?'stage1':'stage2'),{method:'POST',body:JSON.stringify({target:t})}),(n==1?'Stage 1':'Stage 2')+' started for '+p.mac,'Cannot start stage '+n)}
 async function reopenStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/reopen',{method:'POST'}),'Stage 1 re-opened for '+p.mac,'Cannot change Stage 1')}
 async function skipStage1(p){return act(()=>api('/api/phones/'+p.mac+'/stage1/skip',{method:'POST'}),'Stage 1 skipped for '+p.mac,'Cannot skip Stage 1')}

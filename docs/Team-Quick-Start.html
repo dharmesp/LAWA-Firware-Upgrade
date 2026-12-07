@@ -159,7 +159,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 40px}
   <div class="step"><div class="num">4</div><div class="body">
     <p>Stage 1 brings the phone to the newest firmware your CUCM supports. It unlocks as soon as the phone is registered.</p>
     <ol>
-      <li>The <b>Stage 1</b> dropdown is already set to the <b>latest</b> CUCM firmware for that model. Change it only if you were told to use a different one.</li>
+      <li>The <b>Stage 1</b> box shows the CUCM firmware for that model. It is set by an administrator in Settings (or is the latest CUCM firmware when left blank) - you do not choose it.</li>
       <li>Click <span class="btn p">Upgrade</span>. The app sets the firmware on the phone in CUCM and resets it.</li>
       <li>Watch the blue progress bar. The phone reboots, flashes the new firmware and registers again.</li>
     </ol>
@@ -175,7 +175,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 40px}
   <div class="step"><div class="num">5</div><div class="body">
     <p>Stage 2 converts the phone to Multiplatform (MPP) firmware so it can be used with Webex Calling. It unlocks when Stage 1 is finished (or skipped) and the phone is back online.</p>
     <ol>
-      <li>Check the <b>Stage 2</b> dropdown - it is preset to the preferred MPP firmware (or the latest available).</li>
+      <li>The <b>Stage 2</b> box shows the MPP firmware an administrator set in Settings for that model - you do not choose it.</li>
       <li>Click <span class="btn p">Migrate to MPP</span>.</li>
       <li>Wait for the progress bar again. The phone reboots and comes back running MPP firmware.</li>
     </ol>
@@ -193,7 +193,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 40px}
       <li>Click <span class="btn p">Start automation</span>. The row gets an <b>AUTO</b> tag.</li>
     </ol>
     <p>The app then waits for registration, runs Stage 1 (skipping it if the phone is already current), runs Stage 2, and stops at <b>Done</b>. You can stop it any time with <span class="btn">Stop automation</span> - a stage already flashing will still finish.</p>
-    <div class="tip"><b>Firmware choice</b><br>Automation uses whatever is selected in the row's dropdowns. If a dropdown is empty it uses the newest firmware available. It will refuse to start (and tell you why) if no firmware is found.</div>
+    <div class="tip"><b>Firmware and load server</b><br>Firmware is not picked per phone. Stage 1 uses the CUCM firmware and Stage 2 the MPP firmware defined in Settings, and every phone always downloads it from the external load server set in Settings. Both manual stages and automation refuse to start (and tell you why) if the load server or a firmware is missing.</div>
   </div></div>
 </section>
 
@@ -252,7 +252,7 @@ footer{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 40px}
     <ol>
       <li><b>First start:</b> run <code>run.bat</code>. The console window prints a one-time <b>admin password</b> - copy it. Sign in as <code>admin</code>, then choose your own password.</li>
       <li><b>CUCM connection:</b> publisher address and an AXL account, then <span class="btn">Save &amp; test connection</span>.</li>
-      <li><b>CUCM SSH login</b> (optional, once): OS administrator account, then <span class="btn">Save &amp; test SSH</span>. This reads the list of installed firmware files for the dropdowns. It is never used automatically.</li>
+      <li><b>CUCM SSH login</b> (optional, once): OS administrator account, then <span class="btn">Save &amp; test SSH</span>. This reads the list of installed firmware files, used only to find the latest CUCM firmware when you leave it blank in Settings. It is never used automatically.</li>
       <li><b>Phone defaults:</b> Device Pool, Common Phone Profile, SIP profile, and the line (DN and partition) every new phone gets so it can register.</li>
       <li><b>Firmware:</b> set the preferred <b>MPP firmware</b> per model.</li>
       <li><b>Users:</b> create each teammate with a temporary password and a role (<b>admin</b> or <b>user</b>). Regular users cannot open Settings.</li>

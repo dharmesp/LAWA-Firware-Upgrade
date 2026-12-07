@@ -45,7 +45,7 @@ DEFAULT_SETTINGS = dict(
     devicePoolName="LAX_PHONES_01_DP", commonPhoneConfigName="CP-8851-BG-EMR", locationName="Hub_None",
     button_templates={"8851": "8851 SIP 1 Ln 9 SD"}, security_profiles={},
     callingSearchSpaceName="", sipProfileName="Standard SIP Profile", owner_type="Anonymous", owner_user="", ssh_host="", ssh_user="", ssh_password="", assign_line=True, line_dn="8184426593", line_partition="VNY_Phones_PT", auto_delete=True,
-    mpp_loads={}, extra_loads="", allowed_ips="",
+    mpp_loads={}, cucm_loads={}, extra_loads="", allowed_ips="",
 )
 
 app = FastAPI()
@@ -606,6 +606,13 @@ async def get_loads(model: str):
     """Firmware choices for a model: CUCM device default + TFTP-cached + user-listed."""
     if model not in MODELS:
         raise HTTPException(404)
+    m0 = MODELS[model]
+    t1_cfg = (settings.get("cucm_loads") or {}).get(model, "").strip()
+    t2_cfg = (settings.get("mpp_loads") or {}).get(model, "").strip() if m0["mpp"] else ""
+    ls = (settings.get("load_server") or "").strip()
+    if t1_cfg:                      # both targets defined in Settings: no CUCM / TFTP / SSH lookups at all
+        return dict(default="", mpp_default=t2_cfg, latest_stage1=t1_cfg, latest_mpp=t2_cfg, stage1=[t1_cfg], mpp=[t2_cfg] if t2_cfg else [],
+                    can_mpp=m0["mpp"], note="", target1=t1_cfg, target2=t2_cfg, load_server=ls, fixed=True)
     c = cucm()
     now = time.time()
     if "dd" not in caches or now - caches["dd"][0] > CACHE_TTL:
@@ -648,9 +655,10 @@ async def get_loads(model: str):
     names = sorted(found, reverse=True)
     s1 = [n for n in names if "mpp" not in n.lower()]
     mp = [n for n in names if "mpp" in n.lower()]
-    return dict(default=default, mpp_default=settings["mpp_loads"].get(model, ""),
-                latest_stage1=max(s1, key=ver_key) if s1 else "", latest_mpp=max(mp, key=ver_key) if mp else "",
-                stage1=s1, mpp=mp, can_mpp=m["mpp"], note=ssh_note)
+    latest1 = max(s1, key=ver_key) if s1 else (default if default and "mpp" not in default.lower() else "")
+    return dict(default=default, mpp_default=t2_cfg, latest_stage1=latest1, latest_mpp=t2_cfg,
+                stage1=[latest1] if latest1 else [], mpp=[t2_cfg] if t2_cfg else [], can_mpp=m["mpp"], note=ssh_note,
+                target1=latest1, target2=t2_cfg, load_server=ls, fixed=True)
 
 
 # ---------------- phones ----------------
@@ -787,6 +795,19 @@ def get_phone(mac):
     return p
 
 
+async def fixed_target(p, n):
+    """The firmware for a stage is NOT chosen per phone: Stage 1 = CUCM firmware from Settings (blank = latest found on CUCM),
+    Stage 2 = MPP firmware from Settings. Phones always download it from the external load server."""
+    if not (settings.get("load_server") or "").strip():
+        raise HTTPException(400, "Set the external load server in Settings first - phones always download their firmware from it")
+    ch = await get_loads(p["model"])
+    t = ch["target1"] if n == 1 else ch["target2"]
+    if not t:
+        raise HTTPException(400, "No CUCM firmware is set for %s (Settings), and none could be found on CUCM" % p["model"] if n == 1
+                            else "The MPP firmware for %s is not set in Settings" % p["model"])
+    return t
+
+
 def begin(p, kind, target, actor="system"):
     """Start one stage (stage1 = CUCM firmware, mpp = Stage 2)."""
     p.update(plan=[(kind, target)], step=0, error="")
@@ -813,14 +834,16 @@ def is_current_or_newer(cur, target):
 
 async def auto_plan(p, pick1="", pick2=""):
     """What automation would do for this phone: latest CUCM firmware for the model, then the MPP firmware from Settings."""
-    ch = await get_loads(p["model"])
     issues = []
-    latest = pick1.strip() or (max(ch["stage1"], key=ver_key) if ch["stage1"] else "")
+    if not (settings.get("load_server") or "").strip():
+        issues.append("the external load server is not set (Settings) - phones always download firmware from it")
+    ch = await get_loads(p["model"])
+    latest = ch["target1"]
     if not latest:
-        issues.append("no CUCM firmware found for this model (Settings: Save & test SSH, or add an extra load name)")
-    mpp = (pick2.strip() or settings["mpp_loads"].get(p["model"], "") or (max(ch["mpp"], key=ver_key) if ch["mpp"] else "")) if p["mpp_capable"] else ""
+        issues.append("no CUCM firmware for this model: set it in Settings, or let the app find the latest on CUCM (Settings: Save & test SSH / extra load names)")
+    mpp = ch["target2"] if p["mpp_capable"] else ""
     if p["mpp_capable"] and not mpp:
-        issues.append(f"no MPP firmware found for {p['model']} - pick one in the Stage 2 dropdown or set a preferred one in Settings")
+        issues.append(f"the MPP firmware for {p['model']} is not set in Settings")
     return dict(stage1=latest, mpp=mpp, mpp_capable=p["mpp_capable"], issues=issues, current=p.get("active") or p.get("cucm_load") or "")
 
 
@@ -902,7 +925,7 @@ async def smart_skip(p):
         if is_mpp(cur):
             try:
                 ch = await get_loads(p["model"])
-                target = settings["mpp_loads"].get(p["model"], "") or ch.get("latest_mpp", "")
+                target = ch["target2"]
             except Exception:
                 target = ""
             if target and is_current_or_newer(cur, target):
@@ -946,9 +969,7 @@ async def stage1(mac: str, body: StageIn, request: Request):
     p = get_phone(mac)
     if p["state"] != "ready":
         raise HTTPException(409, "Stage 1 is only available once the phone is registered (state: %s)" % p["state"])
-    if not body.target.strip():
-        raise HTTPException(400, "Choose a CUCM firmware, or use Skip Stage 1")
-    begin(p, "stage1", body.target.strip(), me_of(request))
+    begin(p, "stage1", await fixed_target(p, 1), me_of(request))
     return p
 
 
@@ -984,9 +1005,7 @@ async def stage2(mac: str, body: StageIn, request: Request):
         raise HTTPException(400, "This model has no MPP / Webex Calling support")
     if p["state"] != "stage2_ready":
         raise HTTPException(409, "Stage 2 unlocks after Stage 1 is done (or skipped) and the phone is back online")
-    if not body.target.strip():
-        raise HTTPException(400, "Choose an MPP firmware")
-    begin(p, "mpp", body.target.strip(), me_of(request))
+    begin(p, "mpp", await fixed_target(p, 2), me_of(request))
     return p
 
 
@@ -1069,10 +1088,11 @@ def start_step(p):
 
 async def do_apply(p, c, kind, target):
     try:
-        if not await asyncio.to_thread(c.tftp_has, target):
-            log(p, f"WARNING: {target} not found on TFTP {c.tftp}:6970 (check name) - continuing")
-        await asyncio.to_thread(axl_call, c.set_load, p["name"], target, settings["load_server"])
-        log(p, f"Phone Load Name set to {target}" + (f", load server {settings['load_server']}" if settings["load_server"] else ""))
+        ls = (settings.get("load_server") or "").strip()
+        if not ls:
+            raise RuntimeError("The external load server is not set (Settings)")
+        await asyncio.to_thread(axl_call, c.set_load, p["name"], target, ls)
+        log(p, f"Phone Load Name set to {target}, load server {ls}")
         await asyncio.to_thread(axl_call, c.reset, p["name"])
         log(p, "Reset sent - phone is rebooting")
         if p["state"] != "cancelled":

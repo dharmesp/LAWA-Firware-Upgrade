@@ -5,7 +5,7 @@ Living file: update it at the end of every work session. Newest entries go at th
 ## Goal
 Local web app (runs on the user's Windows laptop) that moves old Cisco phones through CUCM 14: add phone to CUCM (with line 1 DN so it registers) -> wait for registration -> upgrade to final CUCM-supported load -> migrate to MPP firmware (Webex Calling) -> delete from CUCM. Many phones monitored in parallel on a live dashboard.
 
-## Current state (v1.8.61)
+## Current state (v1.9.0)
 Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested against a real CUCM or phones.
 
 | File | Role |
@@ -45,6 +45,7 @@ Repo: https://github.com/dharmesp/LAWA-Firware-Upgrade (branch `main`). Untested
 - Optional app login if hosted beyond the laptop.
 
 ## Change log
+- **v1.9.0** External load server workflow - firmware is no longer chosen per phone. Settings: 'External load server' (required; always written to the phone with the load name for BOTH stages, `vendorConfig loadServer`), 'CUCM firmware (Stage 1) per model' (new `cucm_loads`; blank = latest CUCM firmware the app can find, as before) and 'MPP firmware (Stage 2) per model' (`mpp_loads`, now required - no more fallback to the newest MPP found). Server decides the target: `fixed_target()` for the Stage 1 / Stage 2 endpoints (the browser's `target` is ignored), `auto_plan()` and smart-skip use the same targets; starting a stage or automation without a load server or without a target is refused with a clear message; do_apply no longer probes CUCM's own TFTP (the files live on the external server). `get_loads()` returns target1 / target2 / load_server / fixed and, when the CUCM firmware is set in Settings, makes NO CUCM / TFTP / SSH lookups. Help guide (docs/Team-Quick-Start.html) reworded. UI: the row selects stay in the DOM but are read-only text showing the Settings target; hints reworded. Decision: kept the SSH firmware-list / extra-load-names code only to find 'latest CUCM firmware' when it is left blank.
 - **v1.8.61** Start-up no longer dies on an empty / damaged data file (seen on a remote PC: JSONDecodeError reading phones.json). app._load_json moves an unreadable phones.json / settings.json / stars.json aside as <name>.corrupt-<time> (printed as a WARNING) and starts with an empty one; all saves of phones, settings, stars, ssh_loads and durations now go through app._atomic_write (temp file + os.replace) so a kill or power cut mid-save cannot leave an empty file. users.json / sessions.json already wrote atomically.
 - **v1.8.60** Console no longer prints the harmless Windows 'ConnectionResetError: [WinError 10054] ... _call_connection_lost' tracebacks (a browser dropping a finished connection). app._quiet_conn_errors is set as the asyncio exception handler at startup and ignores only ConnectionReset/Aborted errors with winerror 10054/10053/10058; every other asyncio error is still logged as before.
 - **v1.8.59** Sign-in card restyled as frosted glass (like the reference picture): a compact rounded floating card (sized to its content, vertically centred, with margins) instead of the dark full-height panel, white-tinted translucent gradient, strong blur + saturation (the animated ocean shows through), light edge and top highlight; fields are translucent white with white text. Mobile keeps a rounded card with margins.
