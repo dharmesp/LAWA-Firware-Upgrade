@@ -237,7 +237,9 @@ class Cucm:
             if lname(e.tag) == "item" and find_text(e, "Name").startswith("SEP") and find_text(e, "Status"):
                 rec = dict(status=find_text(e, "Status"), ip=find_text(e, "IP"),
                            load=find_text(e, "ActiveLoadID") or find_text(e, "LoadID"),
-                           inactive=find_text(e, "InactiveLoadID"), node=find_text(e, "NodeName"))
+                           inactive=find_text(e, "InactiveLoadID"), node=find_text(e, "NodeName"),
+                           dl=find_text(e, "DownloadStatus"), dl_reason=find_text(e, "DownloadFailureReason"),
+                           dl_server=find_text(e, "DownloadServer"))
                 name = find_text(e, "Name")
                 # a phone can be listed on several CUCM nodes; keep the best (Registered) entry
                 old = out.get(name)

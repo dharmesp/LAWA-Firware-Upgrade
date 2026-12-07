@@ -1292,6 +1292,7 @@ async def observe(p, ris):
         p["reg"] = r["status"]
         p["cucm_load"] = r["load"] or p["cucm_load"]
         p["cucm_inactive"] = r.get("inactive") or ""
+        p["dl_status"], p["dl_reason"], p["dl_server"] = r.get("dl", ""), r.get("dl_reason", ""), r.get("dl_server", "")   # CUCM's "Download Status" for the phone (same RIS answer, no extra query)
         if r["ip"] and r["ip"] not in ("0.0.0.0", "::") and r["status"] != "Unknown":
             # take the IP whatever the status (Registered, PartiallyRegistered, Rejected...) so ping/web can start
             if p["ip"] != r["ip"]:
