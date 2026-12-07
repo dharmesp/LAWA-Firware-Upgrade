@@ -306,6 +306,18 @@ body.locked #appbg{display:none}
 @media(max-width:860px){#login .lcard{height:auto}}
 @media(max-width:860px) and (max-height:700px){#login .hero{display:none}}
 @media(max-height:620px){#login .lcard{padding-top:22px;padding-bottom:44px}}
+/* frosted-glass sign-in card: floats over the scene, see-through, soft light edge */
+#login .lcard{margin:22px 26px 22px 0;height:calc(100% - 44px);border-radius:24px;border:1px solid rgba(255,255,255,.38);
+ background:linear-gradient(150deg,rgba(255,255,255,.22),rgba(255,255,255,.08) 52%,rgba(255,255,255,.14));
+ -webkit-backdrop-filter:blur(26px) saturate(150%);backdrop-filter:blur(26px) saturate(150%);
+ box-shadow:0 24px 70px rgba(2,10,30,.38),inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 1px rgba(255,255,255,.05)}
+#login .lcard h2,#login .lcard label,#login .lcard .sub{text-shadow:0 1px 8px rgba(0,10,30,.35)}
+#login .lcard label,#login .lcard .sub{color:rgba(255,255,255,.82)}
+#login .lcard input{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.34);color:#fff}
+#login .lcard input::placeholder{color:rgba(255,255,255,.62)}
+#login .lcard input:focus{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.8);box-shadow:0 0 0 3px rgba(255,255,255,.2)}
+#login .lcard input:-webkit-autofill{-webkit-text-fill-color:#fff;transition:background-color 99999s}
+@media(max-width:860px){#login .lcard{margin:12px;height:auto;border-left:1px solid rgba(255,255,255,.38);border-top:1px solid rgba(255,255,255,.38)}}
 .theme-btn.busy svg{animation:sp .8s linear infinite}.crit{position:absolute;inset:0;overflow:hidden;pointer-events:none}.crit .cr{position:absolute;will-change:transform}.crit .in{will-change:transform}
 .crit .rain{left:0;top:0;width:100%;height:100%;background-image:linear-gradient(100deg,transparent 46%,rgba(200,222,255,.42) 48%,rgba(200,222,255,.42) 52%,transparent 54%);background-size:16px 70px;animation:rainfall .45s linear infinite;opacity:0}
 .crit .rain.r2{background-size:26px 120px;animation-duration:.33s}
