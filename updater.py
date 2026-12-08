@@ -13,6 +13,7 @@ REPO = "dharmesp/LAWA-Firware-Upgrade"
 BRANCH = "main"
 BASE = Path(__file__).parent
 KEEP = {"settings.json", "phones.json", "ssh_loads.json", "users.json", "sessions.json", "stars.json", "durations.json", "audit.jsonl", "certs", ".venv", ".git", "__pycache__"}  # never overwritten
+KEEP_IF_EXISTS = {"inventory.csv"}   # shipped with the app, but once it is on this PC the local copy (edited tags) wins
 
 
 def local_version():
@@ -82,6 +83,8 @@ def apply():
         if not parts or parts[0] in KEEP or (len(parts) == 1 and parts[0] in KEEP):
             continue
         dest = (BASE.joinpath(*parts)).resolve()
+        if len(parts) == 1 and parts[0] in KEEP_IF_EXISTS and dest.exists():
+            continue
         if BASE.resolve() not in dest.parents:           # zip-slip guard
             continue
         dest.parent.mkdir(parents=True, exist_ok=True)

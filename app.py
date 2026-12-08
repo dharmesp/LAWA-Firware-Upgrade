@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
 
 import audit
+import inventory
 import auth
 import updater
 import sshloads
@@ -53,7 +54,7 @@ DEFAULT_SETTINGS = dict(
 app = FastAPI()
 
 COOKIE = "pu_session"
-ADMIN_ONLY = ("/api/settings", "/api/cucm/options", "/api/loads/refresh-ssh", "/api/update/apply", "/api/users")   # update/check is limited below
+ADMIN_ONLY = ("/api/inventory", "/api/settings", "/api/cucm/options", "/api/loads/refresh-ssh", "/api/update/apply", "/api/users")   # update/check is limited below
 PUBLIC = ("/api/auth/",)
 
 
@@ -338,6 +339,23 @@ def load_state():
 def bump():
     global version
     version += 1            # push a live update to the browser without touching the disk
+
+
+def sync_tags():
+    """Give every phone its asset tag from the inventory CSV (also after the file was edited elsewhere)."""
+    ch = False
+    for p in phones.values():
+        t = inventory.lookup(p["mac"])
+        if p.get("tag", "") != t:
+            p["tag"] = t
+            ch = True
+    if ch:
+        save_phones()
+
+
+def tags_changed():
+    if inventory.refresh():
+        sync_tags()
 
 
 def save_phones():
@@ -754,6 +772,7 @@ async def add_phone(body: AddIn, request: Request):
              auto=bool(plan), auto_plan=({"stage1": plan["stage1"], "mpp": plan["mpp"]} if plan else None))
     if plan:
         log(p, f"Automation on: Stage 1 -> {plan['stage1']}" + (f", Stage 2 -> {plan['mpp']}" if plan["mpp"] else ""))
+    p["tag"] = inventory.lookup(mac)             # asset tag from the inventory CSV ('' = not in it: the user can type one)
     phones[mac] = p
     who = me_of(request)
     p["by"] = who
@@ -1269,9 +1288,67 @@ async def remove(mac: str, request: Request, cucm_too: bool = False):
     return {"ok": True}
 
 
+@app.get("/api/asset/lookup")
+def asset_lookup(mac: str = ""):
+    """Asset tag for a MAC typed in the add form (any signed-in user)."""
+    h = inventory.norm(mac)
+    return {"mac": h, "tag": inventory.lookup(h) if h else ""}
+
+
+@app.put("/api/phones/{mac}/tag")
+async def set_tag(mac: str, body: dict, request: Request):
+    """Any user (of a phone they can see) sets / corrects the asset tag; it is written back to inventory.csv (a row is added when the MAC was not there)."""
+    p = get_phone(mac)
+    tag = str(body.get("tag") or "").strip()
+    try:
+        await asyncio.to_thread(inventory.set_tag, mac, tag)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    except OSError as e:
+        raise HTTPException(500, f"Could not write inventory.csv ({e}). Is it open in Excel?")
+    old = p.get("tag", "")
+    p["tag"] = tag
+    if old != tag:
+        aud(p, "tag", f"Asset tag {'changed from ' + old + ' to ' + tag if old and tag else 'set to ' + tag if tag else 'cleared (was ' + old + ')'}", me_of(request))
+    save_phones()
+    return p
+
+
+@app.get("/api/inventory")
+def inv_get():
+    return inventory.table()
+
+
+@app.put("/api/inventory")
+async def inv_put(body: dict, request: Request):
+    """Admin: add (index = -1) or edit one inventory row."""
+    try:
+        idx = int(body.get("index", -1))
+        await asyncio.to_thread(inventory.put_row, idx, body.get("cells") or [])
+    except (ValueError, TypeError) as e:
+        raise HTTPException(409, str(e))
+    except OSError as e:
+        raise HTTPException(500, f"Could not write inventory.csv ({e}). Is it open in Excel?")
+    sync_tags()
+    return inventory.table()
+
+
+@app.delete("/api/inventory/{index}")
+async def inv_del(index: int):
+    try:
+        await asyncio.to_thread(inventory.delete_row, index)
+    except ValueError as e:
+        raise HTTPException(404, str(e))
+    except OSError as e:
+        raise HTTPException(500, f"Could not write inventory.csv ({e}). Is it open in Excel?")
+    sync_tags()
+    return inventory.table()
+
+
 @app.get("/api/phones")
 def list_phones(request: Request):
     me = request.state.me
+    tags_changed()
     return [p for p in phones.values() if visible(p, me)]
 
 
@@ -1525,6 +1602,7 @@ async def startup():
         bar = "=" * 60
         print("\n" + bar + "\n  First start - built-in administrator created\n  Username: admin\n  Password: " + pw + "\n  (shown once; change it in Settings > Users. Delete users.json to reset.)\n" + bar + "\n", flush=True)
     load_state()
+    sync_tags()
     asyncio.create_task(monitor())
     asyncio.create_task(health_loop())
 
@@ -1646,6 +1724,7 @@ async def stream(request: Request):
     async def gen():
         seen = -1
         while not shutting_down:
+            tags_changed()
             if seen != version:
                 seen = version
                 yield f"data: {json.dumps([p for p in phones.values() if visible(p, me)])}\n\n"
