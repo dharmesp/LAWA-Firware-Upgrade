@@ -29,6 +29,8 @@ PHONES_F = BASE / "phones.json"
 DURATIONS_F = BASE / "durations.json"      # how long each stage really took (drives the ETA bars)
 DEFAULT_ETA = 300                           # seconds, until we have learned real timings
 STEP_TIMEOUT = 25 * 60
+STEADY_SECS = 30        # Stage 2: phone answering ping without a gap for this long = MPP migration finished (MPP phones do not come back to CUCM)
+MANUAL_DONE_AFTER = 180  # the user may mark Stage 2 complete / delete from CUCM once the reset was sent this long ago
 TICK = 2          # ping + phone web checks (local, cheap)
 RIS_FAST = 15      # seconds between RIS polls while a phone is registering / upgrading (RIS allows ~15/min)
 RIS_IDLE = 60     # ... when every phone is just sitting there waiting for the user
@@ -860,7 +862,7 @@ def auto_step(p):
         t = plan.get("stage1", "")
         if not t or is_mpp(cur) or is_current_or_newer(cur, t):
             p["s1"] = "skipped"
-            why = f"phone already runs MPP firmware ({cur})" if is_mpp(cur) else f"already on {cur or 'current firmware'}"
+            why = f"phone already runs MPP firmware ({cur})" if is_mpp(cur) else f"already on {cur or 'current firmware'}, the Settings firmware ({t}) or newer"
             log(p, f"Automation: {why} - Stage 1 skipped")
             aud(p, "s1_skip", f"Stage 1 skipped - {why}", "Automation")
             after_stage1(p)
@@ -878,7 +880,7 @@ def auto_step(p):
             return
         cur = p["active"] or p["cucm_load"]
         if is_mpp(cur) and is_current_or_newer(cur, t):
-            skip_stage2(p, cur, "Automation")
+            skip_stage2(p, cur, "Automation", t)
             return
         log(p, f"Automation: starting Stage 2 -> {t}")
         begin(p, "mpp", t, "Automation")
@@ -888,12 +890,12 @@ def is_mpp(load):
     return "mpp" in (load or "").lower()
 
 
-def skip_stage2(p, cur, who):
+def skip_stage2(p, cur, who, target=""):
     """Phone already runs the target MPP firmware: nothing to flash."""
     p["s2"] = "done"
     p.update(plan=[], step=0, phase="", error="")
     log(p, f"Already on MPP firmware {cur} - Stage 2 skipped")
-    aud(p, "s2_done", f"Stage 2 skipped - phone already on the latest MPP firmware ({cur})", who)
+    aud(p, "s2_done", f"Stage 2 skipped - phone already runs {cur}" + (f", the MPP firmware defined in Settings ({target}) or newer" if target else ""), who)
     asyncio.create_task(finish(p, cucm()))
 
 
@@ -914,7 +916,7 @@ async def smart_skip(p):
             except Exception:
                 latest = ""
             if latest and is_current_or_newer(cur, latest):
-                why = f"phone is already on the latest firmware ({cur})"
+                why = f"phone is already on {cur}, the CUCM firmware defined in Settings ({latest}) or newer"
         if why:
             p["s1"] = "skipped"
             log(p, f"Auto-detected: {why} - Stage 1 skipped")
@@ -929,7 +931,7 @@ async def smart_skip(p):
             except Exception:
                 target = ""
             if target and is_current_or_newer(cur, target):
-                skip_stage2(p, cur, "system")
+                skip_stage2(p, cur, "system", target)
 
 
 @app.get("/api/phones/{mac}/auto-plan")
@@ -970,6 +972,24 @@ async def stage1(mac: str, body: StageIn, request: Request):
     if p["state"] != "ready":
         raise HTTPException(409, "Stage 1 is only available once the phone is registered (state: %s)" % p["state"])
     begin(p, "stage1", await fixed_target(p, 1), me_of(request))
+    return p
+
+
+@app.post("/api/phones/{mac}/complete")
+async def complete_manually(mac: str, request: Request, delete: bool = False):
+    """After the MPP load the phone usually never registers with CUCM again, so the app may not be able to confirm it.
+    The user ends it here: mark Stage 2 complete, optionally deleting the phone from CUCM. (No star: only a confirmed migration earns one.)"""
+    p = get_phone(mac)
+    running = p["mpp_capable"] and (p["s2"] == "running" or (p["state"] == "error" and p.get("t2") and p["s2"] != "done"))
+    if not running:
+        raise HTTPException(409, "This is only available while Stage 2 (MPP) is running or has timed out")
+    if p["state"] == "upgrading" and p.get("reset_at") and time.time() - p["reset_at"] < MANUAL_DONE_AFTER:
+        raise HTTPException(409, "Give the phone a few minutes after the reset first")
+    who = me_of(request)
+    p.update(s2="done", plan=[], step=0, phase="", error="", auto=False)
+    log(p, "Stage 2 marked complete by " + who + (" (phone deleted from CUCM)" if delete else ""))
+    aud(p, "s2_done", "Stage 2 marked complete by the user - the phone did not return to CUCM after the MPP firmware (normal for MPP)", who)
+    await finish(p, cucm(), delete=delete, who=who)
     return p
 
 
@@ -1080,7 +1100,7 @@ def start_step(p):
         log(p, f"Already on {target} - nothing to upgrade")
         complete_step(p)
         return
-    p.update(state="upgrading", phase="apply", started=time.time(), run_kind=kind, eta=eta_for(kind, target, p.get("model", "")), saw_down=False, error="",
+    p.update(state="upgrading", phase="apply", started=time.time(), run_kind=kind, eta=eta_for(kind, target, p.get("model", "")), saw_down=False, up_since=0, error="",
              detail=f"{'Stage 1' if kind == 'stage1' else 'Stage 2 (MPP)'}: applying {target}")
     asyncio.create_task(do_apply(p, c, kind, target))
     save_phones()
@@ -1106,16 +1126,18 @@ async def do_apply(p, c, kind, target):
     save_phones()
 
 
-async def finish(p, c):
+async def finish(p, c, delete=None, who="system"):
+    """Close a phone's upgrade. delete=None follows the Settings (auto-delete); True / False is the user's explicit choice."""
     p["phase"] = ""
     mpp_done = p.get("s2") == "done"
     was_auto = p.get("auto")
     p["auto"] = False
-    if mpp_done and settings["auto_delete"] and not p["preexisting"] and not was_auto:
+    want_del = (settings["auto_delete"] and not p["preexisting"] and not was_auto) if delete is None else delete
+    if mpp_done and want_del:
         try:
             await asyncio.to_thread(axl_call, c.remove_phone, p["name"])
             log(p, "MPP done - removed from CUCM")
-            aud(p, "deleted", "Deleted from CUCM after MPP (automatic, per Settings)")
+            aud(p, "deleted", "Deleted from CUCM after MPP (automatic, per Settings)" if delete is None else "Deleted from CUCM by user when completing Stage 2", who)
             p["detail"] = "Done - MPP, removed from CUCM"
         except Exception as e:
             log(p, f"Could not remove from CUCM: {e}")
@@ -1345,11 +1367,18 @@ def evaluate(p):
     kind, target = p["plan"][p["step"]]
     elapsed = time.time() - p["reset_at"]
     label = "Stage 1" if kind == "stage1" else "Stage 2 (MPP)"
+    now = time.time()
+    if p["ping"]:
+        p["up_since"] = p.get("up_since") or now          # start of the current unbroken run of ping replies
+    else:
+        p["up_since"] = 0
     if not p["ping"]:
         if not p["saw_down"]:
             log(p, "Phone went down (rebooting / flashing)")
         p["saw_down"] = True
         p["detail"] = f"{label}: phone offline (rebooting/flashing)"
+    elif kind == "mpp" and p["saw_down"] and now - p["up_since"] < STEADY_SECS:
+        p["detail"] = f"{label}: phone is back - confirming it stays up ({int(STEADY_SECS - (now - p['up_since']))} s)"
     elif not p["web"]:
         p["detail"] = f"{label}: phone answers ping, web not up yet"
     elif load_match(p.get("cucm_inactive"), target) and not load_match(p["active"] or p["cucm_load"], target):
@@ -1362,7 +1391,10 @@ def evaluate(p):
     if kind == "stage1":
         done = ris_ok or (web_ok and elapsed > 90 and p["saw_down"])
     else:
-        done = web_ok and p["saw_down"] and elapsed > 30
+        steady = p["saw_down"] and p["ping"] and p["up_since"] and now - p["up_since"] >= STEADY_SECS
+        done = bool(steady or (web_ok and p["saw_down"] and elapsed > 30))
+        if steady and not web_ok:
+            log(p, f"Phone has answered ping without a gap for {STEADY_SECS} s after the reset - MPP migration finished")
         if not done and p["saw_down"] and p["ping"] and not p["web"] and elapsed > 360 and p["reg"] != "Registered":
             log(p, "Phone is up but web not reachable - assuming MPP; verify manually")
             done = True

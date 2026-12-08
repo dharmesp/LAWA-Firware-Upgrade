@@ -858,7 +858,8 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  q('.t1').disabled=!can1;q('.t2').disabled=!can2||!p.mpp_capable;
  const btn=(box,key,items)=>{const b=q(box);if(b.dataset.k!==key){b.dataset.k=key;b.replaceChildren();for(const [t,f,c] of items){const x=document.createElement('button');x.textContent=t;if(c)x.className=c;x.onclick=f;b.append(x)}}};
  btn('.s1btns','1'+can1+can2,can1?[['Upgrade',()=>runStage(p,1),'p'],['Skip',()=>skipStage1(p),'']]:can2?[['Change Stage 1',()=>reopenStage1(p),'']]:[]);
- btn('.s2btns','2'+can2+p.mpp_capable,can2&&p.mpp_capable?[['Migrate to MPP',()=>runStage(p,2),'p']]:[]);
+ const late2=!!p.mpp_capable&&s2=='running'&&((run2&&p.reset_at&&Date.now()/1000-p.reset_at>300)||st=='error');
+ btn('.s2btns','2'+can2+p.mpp_capable+late2,late2?[['Mark complete',()=>completeStage2(p,false),'p'],['Delete from CUCM & complete',()=>completeStage2(p,true),'dng']]:can2&&p.mpp_capable?[['Migrate to MPP',()=>runStage(p,2),'p']]:[]);
  const cur=(p.active||p.cucm_load||'').toLowerCase(),want=(S.t1||'').toLowerCase();
  let h1='';
  if(s1=='done')h1='<span class=okt>Done</span> - now on '+esc(p.active||p.cucm_load||S.t1);
@@ -871,10 +872,17 @@ function stageUI(tr,p){const q=x=>tr.querySelector(x),st=p.state,s1=p.s1||'pendi
  let h2='';
  if(!p.mpp_capable)h2='<span class=lock>No MPP firmware - model not supported by Webex Calling</span>';
  else if(s2=='done')h2='<span class=okt>Done</span> - MPP active';
+ else if(late2&&run2)h2='<span class=sp></span>'+esc(p.detail)+'<div class=mut style="font-size:11.5px">After the MPP load a phone normally does not come back to CUCM. If it is online, end it here.</div>';
+ else if(late2)h2='<span class=err>'+esc(p.error||p.detail)+'</span><div class=mut style="font-size:11.5px">If the phone is online with the MPP firmware, end it here.</div>';
  else if(run2)h2='<span class=sp></span>Migrating to '+esc(p.plan[0][1])+' - '+esc(p.detail);
  else if(can2)h2='Phone is back online. Migrate to the MPP firmware set in Settings.';
  else if(!['cancelled','error','done','gone'].includes(st))h2=p.auto?'<span class=autot>AUTO</span> <span class=lock>runs after Stage 1</span>':'<span class=lock>Locked until Stage 1 is done or skipped</span>';
  setH(q('.s2st'),h2);setBar(q('.s2bar'),run2?etaBar(p):(p.mpp_capable&&s2=='done')?doneBar():'')}
+function completeStage2(p,del){dialog(del?'Delete '+p.name+' from CUCM and complete?':'Mark '+p.name+' complete?',
+  del?'Stage 2 is marked <b>complete</b>, <b>'+esc(p.name)+'</b> is <b>deleted from CUCM</b> and automation ends. Do this once the phone is online with the MPP firmware (it normally does not register with CUCM again). The phone itself is not touched.'
+     :'Stage 2 is marked <b>complete</b> and automation ends. The phone stays in CUCM - delete it later with <b>Delete from CUCM</b>.',
+  [['Not yet',closeDlg],[del?'Delete and complete':'Mark complete',()=>{closeDlg();act(()=>api('/api/phones/'+p.mac+'/complete?delete='+(del?'true':'false'),{method:'POST'}),p.name+(del?' completed and deleted from CUCM':' marked complete'),'Could not complete')},'p']])}
+setInterval(()=>{for(const p of lastList)if(p.state=='upgrading'&&p.plan&&p.plan.length&&p.plan[0][0]=='mpp'&&p.mac)try{refreshRow(p.mac)}catch(e){}},15000);
 function existsInCucm(mm){dialog('Phone already exists in CUCM','<b>SEP'+esc(mm)+'</b> is already configured in CUCM (someone added it).<div class="mut" style="margin-top:8px">The app can still manage it for the upgrade. Its CUCM configuration is <b>not changed</b> - the app only sets the firmware load and resets the phone. It is <b>never deleted automatically</b>.</div>',
   [['Cancel',closeDlg],['Add to list and manage',async()=>{closeDlg();try{await addOne(el('mac').value,el('model').value,'',false,true);toast('Existing CUCM phone added to the list','ok');el('mac').value='';el('mac').focus()}catch(e){dialog('Cannot add phone','<div class="err" style="font-size:13px">'+esc(e.message)+'</div>',[['OK',closeDlg,'p']])}},'p']])}
 /* Every user works on their own list; admins see all phones with an owner tag and can filter or reassign. */
